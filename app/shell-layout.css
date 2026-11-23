@@ -28,3 +28,5 @@
 @media (max-width: 370px) {
   .app-shell > .topbar { padding-inline: 16px; gap: 12px; }
 }
+.workspace-footer.has-legal{display:flex;flex-wrap:wrap;gap:18px}.workspace-footer.has-legal>a{color:#dec18d;text-decoration:underline;text-underline-offset:4px}.workspace-footer.has-legal>a:focus-visible{outline:2px solid var(--gold);outline-offset:5px}
+@media(max-width:640px){.workspace-footer.has-legal{display:flex;flex-direction:column;align-items:center;padding:28px 0 90px;text-align:center}}

@@ -23,6 +23,7 @@
     "test:features": "node scripts/test-account-chat-location.mjs",
     "test:chat:navigation": "node scripts/test-chat-navigation.mjs",
     "test:startup": "node scripts/test-startup.mjs",
+    "test:terms": "node scripts/test-terms.mjs",
     "staff:grant": "node scripts/grant-staff.mjs",
     "maintenance": "node scripts/maintenance.mjs",
     "dev:qa": "node scripts/run-local-qa.mjs",

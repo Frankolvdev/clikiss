@@ -1,6 +1,7 @@
 "use client";
 
 import {normalizePersonName} from "../shared/person-name.mjs";
+import Link from 'next/link';
 import { useEffect, useState, useCallback, useRef, type FormEvent } from "react";
 import {
   ArrowRight, Bell, Check, ChevronDown, Compass, Heart, HeartHandshake,
@@ -321,7 +322,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
             <aside className="profile-preview"><div className="preview-kicker"><Sparkles size={14} /> VISTA PREVIA</div><div className="preview-card"><div className="preview-cover"><div className="preview-initial">{user ? (user.user_metadata.display_name ?? user.user_metadata.full_name ?? user.email ?? "T")[0]?.toUpperCase() : "✦"}</div></div><div className="preview-copy"><h2>{currentUser.name}, {currentUser.age}</h2><p><MapPin size={14} /> {currentUser.location}</p><p className="preview-bio">{currentUser.bio}</p><div className="tile-tags">{currentUser.interests.map((interest) => <InterestTag key={interest}>{interest}</InterestTag>)}</div></div></div><div className="privacy-note"><ShieldCheck size={16} /><span><strong>Tu información, bajo tu control.</strong> Tú decides qué compartir.</span></div><div className="preference-editor"><div className="form-section-title"><span className="editor-icon"><Settings2 size={17} /></span><div><h2>Preferencias</h2><p>A quién quieres conocer.</p></div></div><div className="range-fields"><label><span>Edad desde</span><select value={preferences.minAge} onChange={(event) => updatePreference("minAge", event.target.value)}>{[18, 20, 22, 24, 26, 28, 30, 32, 35].map((age) => <option key={age}>{age}</option>)}</select></label><label><span>Edad hasta</span><select value={preferences.maxAge} onChange={(event) => updatePreference("maxAge", event.target.value)}>{[25, 28, 30, 32, 35, 36, 40, 45, 50, 99].map((age) => <option key={age}>{age}</option>)}</select></label></div><label className="form-field"><span>Me interesa</span><select value={preferences.gender} onChange={(event) => updatePreference("gender", event.target.value)}><option>Todos</option><option>Mujer</option><option>Hombre</option><option value="No binario">Otra identidad de género (no binaria)</option></select></label><label className="form-field"><span>Ubicación</span><input value={preferences.location} onChange={(event) => updatePreference("location", event.target.value)} /></label></div></aside>
           </div></section>}
 
-          <footer className="workspace-footer"><BrandLogo /><span><ShieldCheck size={13} /> Comunidad solo para mayores de 18 años</span></footer>
+          <footer className="workspace-footer has-legal"><BrandLogo /><Link href="/terms-and-conditions">Términos y Condiciones</Link><span><ShieldCheck size={13} /> Comunidad solo para mayores de 18 años</span></footer>
         </section>
       </div>
 
