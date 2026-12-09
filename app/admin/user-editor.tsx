@@ -1,5 +1,7 @@
 "use client";
+import {AdminLoading} from './admin-feedback';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {adminFetch} from '../api-client';
 import AuthPasswordField from '../auth-password-field';
 import {adminUserSchema} from '../../shared/admin-user-validation';
 import type {ManagedUser} from './users-manager';
@@ -18,7 +20,7 @@ export default function UserEditor({editor,onClose,onSaved}:{editor:EditorState;
   if(!parsed.success){const next:Record<string,string>={};for(const issue of parsed.error.issues)next[String(issue.path[0])]??=issue.message;showErrors(next);return;}
   setBusy(true);setError('');
   try{
-   const response=await fetch('/api/v1/admin/user-management',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(parsed.data)});
+   const response=await adminFetch('/api/v1/admin/user-management',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(parsed.data)});
    const result=await response.json();
    if(!response.ok){showErrors(result.fieldErrors??{});throw new Error(result.message??'No se pudo guardar la cuenta.');}
    onSaved(result);
@@ -33,6 +35,7 @@ export default function UserEditor({editor,onClose,onSaved}:{editor:EditorState;
   <form ref={form} className="admin-user-form" noValidate onSubmit={event=>void submit(event)}>
    <header><h2 id="user-editor-title">{title}</h2><button type="button" aria-label="Cerrar formulario" disabled={busy} onClick={onClose}>×</button></header>
    {editor.user&&<p className="user-editor-account">{editor.user.name} · {editor.user.email}</p>}
+   {busy&&<AdminLoading label="Guardando cuenta…"/>}
    {error&&<p className="admin-error" role="alert">{error}</p>}
    {(editor.action==='create'||editor.action==='edit')&&<>{field('name','Nombre')}{field('email','Correo electrónico','email')}
     <label className="user-verification"><input type="checkbox" name="verified" checked={values.verified} disabled={busy} aria-invalid={Boolean(errors.verified)} onChange={event=>update('verified',event.target.checked)}/>Correo confirmado por administración</label>

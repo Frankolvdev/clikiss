@@ -5,6 +5,7 @@ import { sendAccountMail } from "./mail";
 import {twoFactor} from "better-auth/plugins";
 import {normalizePersonName} from "../shared/person-name.mjs";
 import {authFormValidation,existingUserSignUp} from './auth-form-hooks';
+import {getOAuthState} from 'better-auth/api';
 
 const instances = new Map<boolean,ReturnType<typeof betterAuth>>();
 export function authentication(requireEmailVerification=true) {
@@ -12,10 +13,10 @@ export function authentication(requireEmailVerification=true) {
   let instance=instances.get(requireEmailVerification);
   if (!instance) { const options: BetterAuthOptions = {
     database: database(), secret: process.env.BETTER_AUTH_SECRET,
-    user:{additionalFields:{emailVerificationRequired:{type:'boolean',required:false,defaultValue:true,input:false}}},
+    user:{additionalFields:{emailVerificationRequired:{type:'boolean',required:false,defaultValue:true,input:false},adventureOnRegistration:{type:'boolean',required:false,defaultValue:false,input:true}}},
     hooks:{before:authFormValidation},
     databaseHooks: {user: {
-      create: {before: async (user) => ({data: {...user,name:normalizePersonName(user.name)}})},
+      create: {before: async (user,ctx) => ({data: {...user,name:normalizePersonName(user.name),...(ctx?.path.startsWith('/callback/')?{adventureOnRegistration:(await getOAuthState())?.adventureOnRegistration===true}:{})}})},
       update: {before: async (user) => ({data: {...user,...(typeof user.name==='string'?{name:normalizePersonName(user.name)}:{})}})},
     }},
     plugins:[twoFactor({issuer:'CliKiss'})],
@@ -23,10 +24,10 @@ export function authentication(requireEmailVerification=true) {
     emailAndPassword: { enabled: true, minPasswordLength: 12, maxPasswordLength: 128,
       requireEmailVerification, revokeSessionsOnPasswordReset: true,
       onExistingUserSignUp:existingUserSignUp,
-      sendResetPassword: async ({user,url}) => { await sendAccountMail(user.email,'Restablece tu contraseña de CliKiss',url); },
+      sendResetPassword: async ({user,url}) => { await sendAccountMail(user.email,'Restablece tu contraseña',url); },
     },
     emailVerification: { sendOnSignUp: requireEmailVerification, sendOnSignIn: requireEmailVerification, autoSignInAfterVerification: false,
-      sendVerificationEmail: async ({user,url}) => { await sendAccountMail(user.email,'Confirma tu cuenta de CliKiss',url); },
+      sendVerificationEmail: async ({user,url}) => { await sendAccountMail(user.email,'Confirma tu cuenta',url); },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
     socialProviders: {

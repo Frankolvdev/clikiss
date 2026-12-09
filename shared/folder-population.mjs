@@ -110,6 +110,7 @@ export async function syncFolderBatch(client,batch,{encrypt}){
   // Failed videos are retried only through an explicit synchronization after batch failure.
   if(old?.actionable){const failed=(await client.query("SELECT 1 FROM test_import_assets a JOIN media_assets m ON m.id=a.media_id WHERE a.user_id=$1 AND m.status='failed'",[id])).rowCount;if(failed)throw new Error('MEDIA_FAILED');}
   await publishReady(client,id,person);
+  await client.query('SELECT approve_seed_fixtures($1,$2::uuid[])',[id,orphans.filter(key=>/^[a-f0-9-]{36}$/.test(key))]);
   await client.query('UPDATE profiles SET published=true WHERE user_id=$1',[id]);
   await client.query('UPDATE test_accounts SET source_fingerprint=$2 WHERE user_id=$1',[id,person.fingerprint]);
   await client.query("UPDATE test_batches SET created=(SELECT count(*) FROM test_accounts WHERE batch_id=$1),status='running',error_code=NULL,updated_at=now() WHERE id=$1",[batch.id]);

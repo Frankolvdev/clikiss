@@ -14,6 +14,7 @@ const sockets=new Set();
 pool.on('error',()=>{for(const socket of sockets)socket.close(1013,'Reconecta para sincronizar.');});
 let stopping=false,listener=null,retryTimer=null;
 let upgrading=0;
+const notificationEvents=new Map();let notificationTimer=null;
 const server=createServer((_request,response)=>{response.writeHead(404);response.end();});
 const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false,handleProtocols:()=> 'conecta-v1'});
 
@@ -32,6 +33,7 @@ server.on('upgrade',async(request,connection,head)=>{
   const result=await pool.query(`DELETE FROM realtime_tickets t USING session s,"user" u
    WHERE t.token_hash=$1 AND t.expires_at>now() AND s.id=t.session_id AND s."expiresAt">now() AND u.id=s."userId"
    AND (u."emailVerified" OR NOT u."emailVerificationRequired")
+   AND NOT EXISTS(SELECT 1 FROM profiles p WHERE p.user_id=u.id AND p.suspended_at IS NOT NULL)
    RETURNING s.id AS session_id,s."userId" AS user_id`,[hash]);
   const identity=result.rows[0];if(!identity||connection.destroyed)return reject();
   wss.handleUpgrade(request,connection,head,(socket)=>{
@@ -47,6 +49,15 @@ server.on('upgrade',async(request,connection,head)=>{
 });
 
 async function notify(notification){
+ if(notification.channel==='conecta_notifications'){
+  let value;try{value=JSON.parse(notification.payload);}catch{return;}
+  if(!['notification','admin-notification','admin-notification-read'].includes(value.type))return;
+  const key=value.type==='admin-notification'?value.kind:value.userId;
+  if(typeof key!=='string'||key.length>128)return;
+  notificationEvents.set(value.type+':'+key,value);
+  if(!notificationTimer)notificationTimer=setTimeout(()=>void flushNotifications(),30);
+  return;
+ }
  let event;try{event=JSON.parse(notification.payload);}catch{return;}
  if(!['message','account','typing','read','call'].includes(event.type)||typeof event.conversationId!=='string')return;
  try{
@@ -61,6 +72,30 @@ async function notify(notification){
  }catch{for(const socket of sockets)socket.close(1013,'Reconecta para sincronizar.');}
 }
 
+async function flushNotifications(){
+ notificationTimer=null;const events=[...notificationEvents.values()];notificationEvents.clear();
+ const active=[...sockets];if(!active.length)return;
+ try{
+  const sessions=new Set((await pool.query(verifiedSessionSql,[active.map(socket=>socket.identity.session_id)])).rows.map(row=>row.id));
+  const staff=(await pool.query(`SELECT s.user_id,s.role FROM staff_roles s JOIN "user" u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.user_id=ANY($1::text[]) AND u."emailVerified" AND p.suspended_at IS NULL AND (NOT $2::boolean OR u."twoFactorEnabled")`,[active.map(socket=>socket.identity.user_id),process.env.NODE_ENV==='production'&&process.env.ENFORCE_STAFF_2FA!=='false'])).rows;
+  const roles=new Map(staff.map(row=>[row.user_id,row.role]));
+  const kinds=events.filter(event=>event.type==='admin-notification').map(event=>event.kind);
+  const types=kinds.length?(await pool.query('SELECT kind,roles FROM backoffice_notification_types WHERE kind=ANY($1::text[])',[kinds])).rows:[];
+  const audience=new Map(types.map(row=>[row.kind,row.roles]));
+  for(const socket of active){
+   const delivered=new Set();
+   if(!sessions.has(socket.identity.session_id)){socket.close(4401,'Sesión finalizada.');continue;}
+   for(const event of events){
+    const account=event.type==='notification'&&event.userId===socket.identity.user_id;
+    const admin=event.type==='admin-notification'&&audience.get(event.kind)?.includes(roles.get(socket.identity.user_id))||event.type==='admin-notification-read'&&event.userId===socket.identity.user_id&&roles.has(socket.identity.user_id);
+    if(!account&&!admin)continue;
+    const type=account?'notification':'admin-notification';
+    if(delivered.has(type))continue;delivered.add(type);send(socket,{type});
+   }
+  }
+ }catch{for(const socket of active)socket.close(1013,'Reconecta para sincronizar.');}
+}
+
 async function listen(){
  if(stopping)return;
  const client=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});listener=client;
@@ -71,7 +106,7 @@ async function listen(){
   retryTimer=setTimeout(()=>void listen(),2000);
  };
  client.on('error',disconnected);client.on('end',disconnected);client.on('notification',(event)=>void notify(event));
- try{await client.connect();await client.query('LISTEN conecta_chat');if(stopping)return;for(const socket of sockets)send(socket,{type:'sync'});}
+ try{await client.connect();await client.query('LISTEN conecta_chat');await client.query('LISTEN conecta_notifications');if(stopping)return;for(const socket of sockets)send(socket,{type:'sync'});}
  catch{disconnected();}
 }
 const heartbeat=setInterval(async()=>{
@@ -84,5 +119,5 @@ const heartbeat=setInterval(async()=>{
 
 server.listen(port,process.env.REALTIME_HOST??'127.0.0.1',()=>console.log(`Chat WebSocket disponible en el puerto ${port}.`));
 void listen();
-async function shutdown(){if(stopping)return;stopping=true;clearInterval(heartbeat);clearTimeout(retryTimer);for(const socket of sockets)socket.close(1001,'Servidor reiniciándose.');server.close();wss.close();await listener?.end().catch(()=>{});await pool.end();process.exit(0);}
+async function shutdown(){if(stopping)return;stopping=true;clearInterval(heartbeat);clearTimeout(retryTimer);clearTimeout(notificationTimer);for(const socket of sockets)socket.close(1001,'Servidor reiniciándose.');server.close();wss.close();await listener?.end().catch(()=>{});await pool.end();process.exit(0);}
 process.on('SIGINT',()=>void shutdown());process.on('SIGTERM',()=>void shutdown());

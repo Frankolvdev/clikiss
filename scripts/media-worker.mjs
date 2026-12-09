@@ -28,7 +28,7 @@ async function job(){
   const reservation=await db.connect();
   try{
    await reservation.query('BEGIN');
-   const owner=(await reservation.query('SELECT owner_id FROM media_assets WHERE id=$1',[asset.id])).rows[0]?.owner_id;
+   const owner=(await reservation.query('SELECT owner_id FROM media_assets WHERE id=$1 FOR UPDATE',[asset.id])).rows[0]?.owner_id;
    if(!owner)throw new Error('MEDIA_REMOVED');
    await reservation.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`media:${owner}`]);
    const used=Number((await reservation.query('SELECT COALESCE(sum(bytes),0) AS used FROM media_assets WHERE owner_id=$1 AND id<>$2',[owner,asset.id])).rows[0].used);
@@ -36,7 +36,7 @@ async function job(){
    await reservation.query("UPDATE media_assets SET mime='video/mp4',bytes=$2,preview_key=$3,loop_key=$4,duration_ms=$5,preview_start=$6,cover_time=$7,status='ready' WHERE id=$1",[asset.id,video.length,asset.id+'.preview',asset.id+'.loop',Math.round(duration*1000),start,coverTime]);
    await reservation.query('COMMIT');
   }catch(error){await reservation.query('ROLLBACK');throw error;}finally{reservation.release();}
- }catch{await db.query("UPDATE media_assets SET status='failed' WHERE id=$1",[asset.id]);}
+ }catch{const failed=await db.query("UPDATE media_assets SET status='failed' WHERE id=$1 RETURNING id",[asset.id]);if(!failed.rowCount)await db.query('INSERT INTO media_deletions(object_key) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING',[[asset.id,asset.id+'.preview',asset.id+'.loop']]);}
  finally{if(path.dirname(path.resolve(dir))!==path.resolve(tmpdir())||!path.basename(dir).startsWith('conecta-video-'))throw new Error('UNSAFE_TEMP_PATH');await rm(dir,{recursive:true,force:true});} // Only the mkdtemp directory created by this job.
  return true;
 }

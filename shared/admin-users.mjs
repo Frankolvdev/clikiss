@@ -17,7 +17,7 @@ export async function listAdminUsers(db,params){
  const bind=value=>{values.push(value);return '$'+values.length;};
  const search=(params.get('search[value]')??'').trim().slice(0,254);
  if(search){const parameter=bind('%'+search.replace(/[\\%_]/g,'\\$&')+'%');conditions.push(`(u.name ILIKE ${parameter} OR u.email ILIKE ${parameter})`);}
- if(['admin','moderator','support'].includes(params.get('role')))conditions.push('s.role='+bind(params.get('role')));
+ if(['superadmin','admin','moderator','support'].includes(params.get('role')))conditions.push('s.role='+bind(params.get('role')));
  else if(params.get('role')==='none')conditions.push('s.role IS NULL');
  if(params.get('status')==='active')conditions.push('p.suspended_at IS NULL');
  else if(params.get('status')==='suspended')conditions.push('p.suspended_at IS NOT NULL');
@@ -43,13 +43,14 @@ export async function saveAdminUser(db,actorId,value,passwordHash){
   await client.query('BEGIN');
   await client.query('SELECT pg_advisory_xact_lock(73190211)');
   const actor=(await client.query('SELECT s.role,u."emailVerified",p.suspended_at FROM staff_roles s JOIN "user" u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE s.user_id=$1',[actorId])).rows[0];
-  if(actor?.role!=='admin'||!actor.emailVerified||actor.suspended_at)throw new AdminUserError(403,'Tus permisos cambiaron. Actualiza el panel.');
+  if(!['superadmin','admin'].includes(actor?.role)||!actor.emailVerified||actor.suspended_at)throw new AdminUserError(403,'Tus permisos cambiaron. Actualiza el panel.');
   const id=value.action==='create'?randomUUID():value.userId;
   let previous;
   if(value.action!=='create'){
    if(!(await client.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE',[id])).rowCount)throw new AdminUserError(404,'La cuenta ya no existe.');
    await client.query('SELECT user_id FROM profiles WHERE user_id=$1 FOR UPDATE',[id]);
    previous=(await client.query(`SELECT ${columns} ${joins} WHERE u.id=$1`,[id])).rows[0];
+   if(previous.role==='superadmin'&&actor.role!=='superadmin')throw new AdminUserError(403,'Solo un superadministrador puede modificar esta cuenta.');
    if(previous.version!==value.version)throw new AdminUserError(409,'La cuenta cambió. Actualiza la tabla y vuelve a abrir el formulario.');
    if(value.action==='edit'&&previous.role&&!value.verified)throw new AdminUserError(400,'Las cuentas del equipo deben mantener su correo confirmado.','verified');
   }

@@ -24,7 +24,7 @@ export async function nearby(request:Request){
   power(sin(radians(p.latitude-$2)/2),2)+cos(radians($2))*cos(radians(p.latitude))*power(sin(radians(p.longitude-$3)/2),2)))) AS km)d
   WHERE p.published AND p.suspended_at IS NULL AND p.radar_visible AND p.latitude IS NOT NULL AND p.user_id<>$1
   AND p.latitude BETWEEN $2-$4/111.0 AND $2+$4/111.0 AND d.km<=$4
-  AND ($5<>'adventure' OR p.adventure_available)
+  AND ($5<>'adventure' OR adventure_is_available(p.user_id))
   AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=$1 AND b.target_id=p.user_id) OR (b.target_id=$1 AND b.user_id=p.user_id))
   ORDER BY d.km,p.user_id LIMIT 100`,[user.id,lat,lng,radius,mode])).rows;
  return json(rows);

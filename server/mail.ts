@@ -1,6 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
 import {database} from "./db";
+import {platformName,platformMailFrom} from '../shared/platform-brand.mjs';
 
 export async function sendAccountMail(to:string,subject:string,url:string) {
  if((await database().query('SELECT 1 FROM "user" u JOIN profiles p ON p.user_id=u.id WHERE lower(u.email)=lower($1) AND p.synthetic',[to])).rowCount)return;
@@ -12,6 +13,7 @@ export async function sendAccountMail(to:string,subject:string,url:string) {
  ...(!local&&process.env.SMTP_SECURE!=='true'?{requireTLS:true}:{}),
  ...(process.env.SMTP_USER?{auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD??''}}:{}),
  connectionTimeout:10000,socketTimeout:15000});
- await transport.sendMail({from:(process.env.MAIL_FROM??'CliKiss <cuentas@localhost>').replace(/^(?:Conecta|ClicKiss|Clickiss)(?=\s*<)/,'CliKiss'),to,subject,
- text:`${subject}\n\nAbre este enlace para continuar:\n${url}\n\nSi no solicitaste este correo, puedes ignorarlo.\nCliKiss`});
+ const name=await platformName(database());
+ await transport.sendMail({from:platformMailFrom(name),to,subject:`${name}: ${subject}`,
+ text:`${subject}\n\nAbre este enlace para continuar:\n${url}\n\nSi no solicitaste este correo, puedes ignorarlo.\n${name}`});
 }

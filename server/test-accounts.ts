@@ -2,7 +2,7 @@ import "server-only";
 import {z} from "zod";
 import {database} from "./db";
 import {body,HttpError,json} from "./http";
-import {testCatalog,testImage,decryptTestCredential} from "../shared/test-accounts.mjs";
+import {testCatalog,testImage,decryptTestCredential,processTestBatch} from "../shared/test-accounts.mjs";
 import {populationCatalog,profilePhoto} from "../shared/folder-population.mjs";
 
 function enabled(){return process.env.TEST_USERS_ENABLED==='true'||process.env.NODE_ENV!=='production';}
@@ -20,15 +20,21 @@ export async function testAccounts(request:Request,actorId:string){
   const members=(await db.query('SELECT t.population_key,p.avatar_id FROM test_accounts t JOIN profiles p ON p.user_id=t.user_id WHERE t.population_key IS NOT NULL')).rows;
   const indexed=new Map(members.map((member)=>[member.population_key,member]));
   const processing=(await db.query("SELECT count(*)::int AS pending FROM test_import_assets a JOIN media_assets m ON m.id=a.media_id WHERE m.status IN ('queued','processing')")).rows[0].pending;
-  return json({enabled:enabled(),folder:'test-data/personas',catalog:{total:catalog.length,ready:available.length,missing:catalog.length-available.length,women:available.filter((item)=>item.gender==='Mujer').length,men:available.filter((item)=>item.gender==='Hombre').length,cities:new Set(available.map((item)=>item.location)).size,contents:available.reduce((n,item)=>n+item.files.filter((file)=>file.kind!=='profile').length,0),imported:members.length,processing},issues:catalog.filter((item)=>item.issues.length).map((item)=>({key:item.key,messages:item.issues})),batches:(await db.query('SELECT b.*, (SELECT count(*)::int FROM test_accounts t WHERE t.batch_id=b.id) AS remaining FROM test_batches b ORDER BY created_at DESC LIMIT 30')).rows,people:available.slice(0,24).map(({key,name,gender,age,location})=>({key,name,gender,age,location,image:indexed.get(key)?.avatar_id?`/api/v1/media/${indexed.get(key)!.avatar_id}`:null,imported:indexed.has(key)}))});
+  const worker=(await db.query("SELECT EXISTS(SELECT 1 FROM worker_heartbeats WHERE name='test-users' AND last_seen>now()-interval '30 seconds') AS active")).rows[0];
+  return json({workerActive:worker.active,enabled:enabled(),folder:'test-data/personas',catalog:{total:catalog.length,ready:available.length,missing:catalog.length-available.length,women:available.filter((item)=>item.gender==='Mujer').length,men:available.filter((item)=>item.gender==='Hombre').length,cities:new Set(available.map((item)=>item.location)).size,contents:available.reduce((n,item)=>n+item.files.filter((file)=>file.kind!=='profile').length,0),imported:members.length,processing},issues:catalog.filter((item)=>item.issues.length).map((item)=>({key:item.key,messages:item.issues})),batches:(await db.query('SELECT b.*, (SELECT count(*)::int FROM test_accounts t WHERE t.batch_id=b.id) AS remaining FROM test_batches b ORDER BY created_at DESC LIMIT 30')).rows,people:available.slice(0,24).map(({key,name,gender,age,location})=>({key,name,gender,age,location,image:indexed.get(key)?.avatar_id?`/api/v1/media/${indexed.get(key)!.avatar_id}`:null,imported:indexed.has(key)}))});
  }
  const value=await body(request,z.discriminatedUnion('action',[
   z.object({action:z.literal('add-all')}),
   z.object({action:z.literal('sync')}),
+  z.object({action:z.literal('process-deletions')}),
   z.object({action:z.literal('create'),label:z.string().trim().min(3).max(80),count:z.number().int().min(1).max(400),publications:z.number().int().min(0).max(800)}),
   z.object({action:z.enum(['delete','export','retry']),id:z.uuid()}),
   z.object({action:z.literal('delete-all'),confirmation:z.literal('ELIMINAR CUENTAS DE PRUEBA')}),
  ]));
+ if(value.action==='process-deletions'){
+  await processTestBatch(db,{creationEnabled:false});
+  return json({ok:true});
+ }
  if(value.action==='add-all'||value.action==='sync'){
   if(!enabled())throw new HttpError(403,'La creación está deshabilitada en este entorno.');
   const catalog=await populationCatalog(),ready=catalog.filter((person)=>person.ready);
@@ -62,9 +68,9 @@ export async function testAccounts(request:Request,actorId:string){
  if(value.action==='delete-all'){
   const client=await db.connect();
   try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(73190216)');
-   await client.query("UPDATE test_batches SET status='deleting',error_code=NULL,updated_at=now() WHERE status<>'deleted'");
+   await client.query("UPDATE test_batches SET status='deleting',deletion_total=GREATEST(deletion_total,(SELECT count(*) FROM test_accounts t WHERE t.batch_id=test_batches.id)),error_code=NULL,updated_at=now() WHERE status<>'deleted'");
    await client.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'test-batch.delete-all')",[actorId]);
-   await client.query('COMMIT');return json({ok:true},202);
+   await client.query('COMMIT');await processTestBatch(db,{creationEnabled:false});return json({ok:true},202);
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }
  const batch=(await db.query('SELECT * FROM test_batches WHERE id=$1',[value.id])).rows[0];if(!batch)throw new HttpError(404,'Lote no disponible.');
@@ -79,6 +85,6 @@ export async function testAccounts(request:Request,actorId:string){
   if(!enabled())throw new HttpError(403,'La generación está deshabilitada.');
   if(batch.status!=='failed')throw new HttpError(409,'Este lote no necesita reintentarse.');
   await db.query("UPDATE test_batches SET status='queued',error_code=NULL,updated_at=now() WHERE id=$1 AND status='failed'",[value.id]);
- }else await db.query("UPDATE test_batches SET status='deleting',error_code=NULL,updated_at=now() WHERE id=$1 AND status<>'deleted'",[value.id]);
+ }else {await db.query("UPDATE test_batches SET status='deleting',deletion_total=GREATEST(deletion_total,(SELECT count(*) FROM test_accounts t WHERE t.batch_id=test_batches.id)),error_code=NULL,updated_at=now() WHERE id=$1 AND status<>'deleted'",[value.id]);await processTestBatch(db,{creationEnabled:false});}
  await db.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actorId,`test-batch.${value.action}`,value.id]);return json({ok:true},202);
 }

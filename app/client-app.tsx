@@ -8,12 +8,19 @@ import {
   LogIn, MapPin, MessageCircle, Search, Send, Settings2, ShieldCheck,
   Sparkles, UserRound, UserRoundPlus, X,
 } from "lucide-react";
+import {useAccountNotifications} from './use-account-notifications';
 import NotificationCenter from "./notification-center";
 import BrandLogo from "./brand-logo";
 import SidebarAvatar from "./sidebar-avatar";
+import PublicationCenter from './publication-center';
+import IdentityVerification from './identity-verification';
+import AdventurePreference from './adventure-preference';
+import {ensurePublicationAccess} from './publication-access';
+import './publication-access.css';
 import AppSplash from './app-splash';
 import {useProfileDirectory} from './use-profile-directory';
 import './directory-loading.css';
+import './photo-face-consent.css';
 import {VideoCallProvider} from './video-calls';
 import LocationExplorer from "./location-explorer";
 import LocationSearch from "./location-search";
@@ -65,6 +72,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
   const [socialProfileId, setSocialProfileId] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [section, setSection] = useState<Section>("discover");
+  useEffect(()=>{if(!user)return;const timer=setTimeout(()=>{if(new URL(window.location.href).searchParams.get('verification')==='return')setSection('profile');},0);return()=>clearTimeout(timer);},[user]);
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [passedIds, setPassedIds] = useState<string[]>([]);
   const [matchIds, setMatchIds] = useState<string[]>([]);
@@ -79,6 +87,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
   const [sendingTo,setSendingTo]=useState<string[]>([]);
   const sending=useRef(new Set<string>());
   const [toast, setToast] = useState("");
+  useEffect(()=>{const show=()=>{setSocialProfileId('');setSection('profile');setTimeout(()=>{const target=document.getElementById('identity-title');if(target){target.tabIndex=-1;target.scrollIntoView({behavior:'smooth',block:'start'});target.focus({preventScroll:true});}},50);},prompt=()=>{void ensurePublicationAccess().catch(error=>setToast(error.message));};window.addEventListener('clikiss-open-verification',show);window.addEventListener('clikiss-identity-required',prompt);return()=>{window.removeEventListener('clikiss-open-verification',show);window.removeEventListener('clikiss-identity-required',prompt);};},[]);
   const [geoProfiles,setGeoProfiles] = useState<Profile[]|null>(null);
   const [chatState,setChatState] = useState<{targetId:string;unread:number;preview:string|null}[]>([]);
   const [typingUntil,setTypingUntil] = useState<Record<string,string|null>>({});
@@ -86,7 +95,8 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
   const [loadingEarlier,setLoadingEarlier] = useState(false);
   const [alertsOpen,setAlertsOpen] = useState(false);
   const lastTyping=useRef(0),stopTyping=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-  const unreadCount=chatState.reduce((total,item)=>total+item.unread,0);
+  const accountNotices=useAccountNotifications(canUseAccount?user?.id:undefined);
+  const unreadCount=chatState.reduce((total,item)=>total+item.unread,0)+accountNotices.unread;
   const refreshChatState=useCallback(async()=>{setChatState(await api("chat-state"));},[]);
 
 
@@ -95,6 +105,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
     const state = await api<{profile: typeof currentUser; prefs: Preferences; likedIds:string[];passedIds:string[];matchIds:string[];directIds:string[];contacts:Profile[]}>("me");
     setCurrentUser(state.profile); setPreferences(state.prefs); setLikedIds(state.likedIds); setPassedIds(state.passedIds); setMatchIds(state.matchIds);setDirectIds(state.directIds);setContactProfiles(state.contacts);
   }, []);
+  useEffect(()=>{const changed=(event:Event)=>{const {available}=(event as CustomEvent<{available:boolean}>).detail;setCurrentUser(current=>({...current,adventureAvailable:available}));refreshDirectory();setGeoProfiles(null);};window.addEventListener('clikiss-adventure-updated',changed);return()=>window.removeEventListener('clikiss-adventure-updated',changed);},[refreshDirectory]);
   useEffect(() => {
     let active=true;
     if(canUseAccount) api<{profile:typeof currentUser;prefs:Preferences;likedIds:string[];passedIds:string[];matchIds:string[];directIds:string[];contacts:Profile[]}>("me").then((state)=>{if(!active)return;setCurrentUser(state.profile);setPreferences(state.prefs);setLikedIds(state.likedIds);setPassedIds(state.passedIds);setMatchIds(state.matchIds);setDirectIds(state.directIds);setContactProfiles(state.contacts);}).catch((error)=>{if(active)setToast(error.message);});
@@ -132,7 +143,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
     };
     const changed=(event:Event)=>{
       const detail=(event as CustomEvent<ChatEvent>).detail;
-      if(detail.type==='call')return;
+      if(['call','notification','admin-notification'].includes(detail.type))return;
       if(detail.type==="typing"){if(detail.targetId)setTypingUntil((current)=>({...current,[detail.targetId!]:detail.until??null}));return;}
       void refreshChatState().catch(()=>{});
       if(detail.type==="sync"||detail.type==="account")void refreshAccount().catch((error)=>{if(active)setToast(error.message);});
@@ -225,7 +236,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
   }
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();if(!requireAccount())return;
-    try{await send("me",currentUser,"PUT");await send("preferences",preferences,"PUT");setToast("Tu perfil y preferencias quedaron guardados.");}catch(error){setToast((error as Error).message);}
+    try{await send("me",{name:currentUser.name,age:currentUser.age,location:currentUser.location,gender:currentUser.gender,bio:currentUser.bio,interests:currentUser.interests},"PUT");await send("preferences",preferences,"PUT");setToast("Tu perfil y preferencias quedaron guardados.");}catch(error){setToast((error as Error).message);}
   }
 
   const navItems: { id: Section; label: string; icon: typeof Compass; badge?: number }[] = [
@@ -244,13 +255,13 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
         <div className="topbar-center"><span className="live-dot" /> Tu conexión. Tu manera.</div>
         <div className="topbar-actions">
           
-          <button className={`icon-button notification-trigger ${alertsOpen?"is-open":""}`} type="button" title="Notificaciones" aria-label="Notificaciones" aria-haspopup="dialog" aria-expanded={alertsOpen&&Boolean(user)} aria-controls={alertsOpen&&user?"notification-center":undefined} onClick={() => { if (requireAccount()) setAlertsOpen((value)=>!value); }}><Bell size={19} />{unreadCount>0&&<span className="unread-badge">{unreadCount>99?"99+":unreadCount}</span>}</button>
+          <button className={`icon-button notification-trigger ${alertsOpen?"is-open":""}`} type="button" title="Notificaciones" aria-label="Notificaciones" aria-haspopup="dialog" aria-expanded={alertsOpen&&Boolean(user)} aria-controls={alertsOpen&&user?"notification-center":undefined} onClick={() => { if (requireAccount()){setAlertsOpen((value)=>!value);window.dispatchEvent(new Event('clikiss-notifications-refresh'));} }}><Bell size={19} />{unreadCount>0&&<span className="unread-badge">{unreadCount>99?"99+":unreadCount}</span>}</button>
           {!user && <button className="topbar-login" type="button" onClick={() => openAuth("login")}><LogIn size={16} /> Iniciar sesión</button>}
           {!user && <button className="topbar-signup" type="button" onClick={() => openAuth("register")}><UserRoundPlus size={16} /> Crear cuenta</button>}{user && <button className="topbar-login" onClick={() => void signOut()}>Cerrar sesión</button>}
         </div>
       </header>
 
-      {alertsOpen&&user&&<NotificationCenter items={chatState} contacts={contactProfiles} onClose={()=>setAlertsOpen(false)} onNotice={setToast} onOpen={id=>{setActiveMatchId(id);setSection("matches");setAlertsOpen(false);}}/>}
+      {alertsOpen&&user&&<NotificationCenter systemItems={accountNotices.items} systemUnread={accountNotices.unread} systemError={accountNotices.error} onReadSystem={accountNotices.read} onOpenSystem={()=>setSection("profile")} items={chatState} contacts={contactProfiles} onClose={()=>setAlertsOpen(false)} onNotice={setToast} onOpen={id=>{setActiveMatchId(id);setSection("matches");setAlertsOpen(false);}}/>}
       <div className="app-body">
         <aside className="sidebar">
           <a className="sidebar-brand" href="#inicio" aria-label="CliKiss, inicio" onClick={(event) => { event.preventDefault(); setSection("discover"); }}><BrandLogo /></a>
@@ -318,7 +329,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
 
           {section === "matches" && <section className="content-view"><div className="page-heading"><div><div className="eyebrow"><HeartHandshake size={15} /> ALGO EN COMÚN</div><h1>Tus <span>conexiones.</span></h1><p>El siguiente paso empieza con un hola.</p></div><span className="count-chip">{matches.length} conversaciones</span></div>{matches.length ? <div className="chat-layout"><div className="conversation-list"><div className="conversation-list-heading"><h2>Mensajes</h2><span>{matches.length}</span></div>{matches.map((profile) => <button key={profile.id} type="button" className={`conversation-person ${activeMatch?.id === profile.id ? "selected" : ""}`} onClick={() => setActiveMatchId(profile.id)}><ProfilePhoto profile={profile} className="conversation-avatar" /><span className="conversation-person-copy"><strong>{profile.name}</strong><span>{chatState.find((item)=>item.targetId===profile.id)?.preview ?? messages[profile.id]?.at(-1)?.text ?? "Preséntate y empieza a conversar"}</span></span>{Boolean(chatState.find((item)=>item.targetId===profile.id)?.unread)&&<span className="conversation-unread">{chatState.find((item)=>item.targetId===profile.id)?.unread}</span>}</button>)}</div><div className="chat-panel">{activeMatch && <><div className="chat-connection-status" role="status"><i className={realtimeStatus} />{realtimeStatus === "connected" ? "Chat en tiempo real" : realtimeStatus === "connecting" ? "Conectando al chat..." : "Reconectando al chat..."}</div><ChatContactHeader key={`header-${activeMatch.id}`} profile={activeMatch} isMatch={matchIds.includes(activeMatch.id)} liked={likedIds.includes(activeMatch.id)} onProfile={()=>openSocialProfile(activeMatch.id)} onLike={()=>like(activeMatch)}/><ChatThread key={`thread-${activeMatch.id}`} targetId={activeMatch.id} name={activeMatch.name} isMatch={matchIds.includes(activeMatch.id)} messages={messages[activeMatch.id]??[]} onEarlier={()=>void loadEarlier()} hasEarlier={Boolean(hasEarlier[activeMatch.id])} loading={loadingEarlier} typingUntil={typingUntil[activeMatch.id]}/><form className="chat-composer" onSubmit={sendMessage}><input aria-label="Escribe un mensaje" value={chatDraft} onChange={(event) => updateDraft(event.target.value)} placeholder={`Escribe algo bonito a ${activeMatch.name}...`} /><button type="submit" disabled={!chatDraft.trim()||sendingTo.includes(selectedChatId)} aria-label="Enviar mensaje"><Send size={17} /></button></form></>}</div></div> : <EmptyState icon={<MessageCircle size={24} />} title="Tu próxima conversación empieza aquí" description="Cuando tú y otra persona se gusten, su conexión aparecerá en este espacio." action={<button type="button" className="secondary-button" onClick={() => setSection("discover")}>Explorar perfiles <ArrowRight size={15} /></button>} />}</section>}
 
-          {section === "profile" && <section className="content-view"><div className="page-heading"><div><div className="eyebrow"><UserRound size={14} /> TU HISTORIA</div><h1>Así te <span>presentas.</span></h1><p>Un perfil auténtico invita a una conexión auténtica.</p></div><button type="button" className="social-profile-launch" onClick={() => openSocialProfile("me")}><UserRound size={16} /> Mi perfil social</button></div><div className="profile-editor-layout"><form className="profile-form" onSubmit={saveProfile}><div className="form-section-title"><span className="editor-icon"><UserRound size={17} /></span><div><h2>Tu información</h2><p>Cuéntales un poco sobre ti.</p></div></div><div className="form-grid"><label className="form-field"><span>Nombre</span><input required maxLength={80} value={currentUser.name} onBlur={()=>setCurrentUser(user=>({...user,name:normalizePersonName(user.name)}))} onChange={(event) => setCurrentUser((user) => ({ ...user, name: event.target.value }))} /></label><label className="form-field"><span>Edad · Solo mayores de 18</span><input type="number" min="18" max="99" value={currentUser.age} onChange={(event) => setCurrentUser((user) => ({ ...user, age: Math.max(18, Number(event.target.value)) }))} /></label><label className="form-field"><span>Ubicación</span><input maxLength={50} value={currentUser.location} onChange={(event) => setCurrentUser((user) => ({ ...user, location: event.target.value }))} /></label><label className="form-field"><span>Identidad</span><select value={currentUser.gender} onChange={(event) => setCurrentUser((user) => ({ ...user, gender: event.target.value }))}><option>Mujer</option><option>Hombre</option><option value="No binario">Otra identidad de género (no binaria)</option><option>Prefiero no decirlo</option></select></label><label className="form-field full-field"><span>Mi descripción</span><textarea rows={4} maxLength={240} value={currentUser.bio} onChange={(event) => setCurrentUser((user) => ({ ...user, bio: event.target.value }))} /><small className="character-count">{currentUser.bio.length}/240</small></label><label className="form-field full-field"><span>Mis intereses · Sepáralos con comas</span><input value={currentUser.interests.join(", ")} onChange={(event) => setCurrentUser((user) => ({ ...user, interests: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) }))} /></label></div><label className="availability-setting"><input type="checkbox" checked={currentUser.adventureAvailable} onChange={(event) => setCurrentUser((user) => ({ ...user, adventureAvailable: event.target.checked }))} /><span><strong>Disponible en Aventura</strong><small>Quiero aparecer en esta modalidad y recibir mensajes directos.</small></span></label><button type="submit" className="save-button"><Check size={17} /> Guardar cambios</button></form>
+          {section === "profile" && <section className="content-view"><div className="page-heading"><div><div className="eyebrow"><UserRound size={14} /> TU HISTORIA</div><h1>Así te <span>presentas.</span></h1><p>Un perfil auténtico invita a una conexión auténtica.</p></div><button type="button" className="social-profile-launch" onClick={() => openSocialProfile("me")}><UserRound size={16} /> Mi perfil social</button></div><AdventurePreference/><IdentityVerification/><PublicationCenter/><div className="profile-editor-layout"><form className="profile-form" onSubmit={saveProfile}><div className="form-section-title"><span className="editor-icon"><UserRound size={17} /></span><div><h2>Tu información</h2><p>Cuéntales un poco sobre ti.</p></div></div><div className="form-grid"><label className="form-field"><span>Nombre</span><input required maxLength={80} value={currentUser.name} onBlur={()=>setCurrentUser(user=>({...user,name:normalizePersonName(user.name)}))} onChange={(event) => setCurrentUser((user) => ({ ...user, name: event.target.value }))} /></label><label className="form-field"><span>Edad · Solo mayores de 18</span><input type="number" min="18" max="99" value={currentUser.age} onChange={(event) => setCurrentUser((user) => ({ ...user, age: Math.max(18, Number(event.target.value)) }))} /></label><label className="form-field"><span>Ubicación</span><input maxLength={50} value={currentUser.location} onChange={(event) => setCurrentUser((user) => ({ ...user, location: event.target.value }))} /></label><label className="form-field"><span>Identidad</span><select value={currentUser.gender} onChange={(event) => setCurrentUser((user) => ({ ...user, gender: event.target.value }))}><option>Mujer</option><option>Hombre</option><option value="No binario">Otra identidad de género (no binaria)</option><option>Prefiero no decirlo</option></select></label><label className="form-field full-field"><span>Mi descripción</span><textarea rows={4} maxLength={240} value={currentUser.bio} onChange={(event) => setCurrentUser((user) => ({ ...user, bio: event.target.value }))} /><small className="character-count">{currentUser.bio.length}/240</small></label><label className="form-field full-field"><span>Mis intereses · Sepáralos con comas</span><input value={currentUser.interests.join(", ")} onChange={(event) => setCurrentUser((user) => ({ ...user, interests: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) }))} /></label></div><button type="submit" className="save-button"><Check size={17} /> Guardar cambios</button></form>
             <aside className="profile-preview"><div className="preview-kicker"><Sparkles size={14} /> VISTA PREVIA</div><div className="preview-card"><div className="preview-cover"><div className="preview-initial">{user ? (user.user_metadata.display_name ?? user.user_metadata.full_name ?? user.email ?? "T")[0]?.toUpperCase() : "✦"}</div></div><div className="preview-copy"><h2>{currentUser.name}, {currentUser.age}</h2><p><MapPin size={14} /> {currentUser.location}</p><p className="preview-bio">{currentUser.bio}</p><div className="tile-tags">{currentUser.interests.map((interest) => <InterestTag key={interest}>{interest}</InterestTag>)}</div></div></div><div className="privacy-note"><ShieldCheck size={16} /><span><strong>Tu información, bajo tu control.</strong> Tú decides qué compartir.</span></div><div className="preference-editor"><div className="form-section-title"><span className="editor-icon"><Settings2 size={17} /></span><div><h2>Preferencias</h2><p>A quién quieres conocer.</p></div></div><div className="range-fields"><label><span>Edad desde</span><select value={preferences.minAge} onChange={(event) => updatePreference("minAge", event.target.value)}>{[18, 20, 22, 24, 26, 28, 30, 32, 35].map((age) => <option key={age}>{age}</option>)}</select></label><label><span>Edad hasta</span><select value={preferences.maxAge} onChange={(event) => updatePreference("maxAge", event.target.value)}>{[25, 28, 30, 32, 35, 36, 40, 45, 50, 99].map((age) => <option key={age}>{age}</option>)}</select></label></div><label className="form-field"><span>Me interesa</span><select value={preferences.gender} onChange={(event) => updatePreference("gender", event.target.value)}><option>Todos</option><option>Mujer</option><option>Hombre</option><option value="No binario">Otra identidad de género (no binaria)</option></select></label><label className="form-field"><span>Ubicación</span><input value={preferences.location} onChange={(event) => updatePreference("location", event.target.value)} /></label></div></aside>
           </div></section>}
 

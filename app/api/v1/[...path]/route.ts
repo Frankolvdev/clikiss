@@ -11,11 +11,25 @@ import { admin } from "../../../../server/admin";
 import { blocks,report } from "../../../../server/safety";
 import {emailVerificationRequired} from "../../../../server/registration-settings";
 import { videoCalls } from "../../../../server/video-calls";
+import {identity} from '../../../../server/identity';
+import {identityEvidence} from '../../../../server/identity-review';
+import {adultConsent} from '../../../../server/adult-consent';
+import {publications} from '../../../../server/publications';
+import {notifications} from '../../../../server/notifications';
+import {authDestination} from '../../../../server/auth-destination';
+import {adventure} from '../../../../server/adventure';
 
 async function handler(request:Request,context:{params:Promise<{path:string[]}>}) {
  try {
   const {path}=await context.params,route=path[0],method=request.method;
   if(method!=='GET')checkOrigin(request);
+  if(route==='auth-destination'&&path.length===1&&method==='GET')return json({destination:await authDestination(request)});
+  if(route==='adventure'&&path.length===1&&['GET','PUT'].includes(method))return await adventure(request);
+  if(route==='notifications'&&path.length===1&&['GET','POST'].includes(method))return await notifications(request);
+  if(route==='verification-documents'&&path.length===3&&method==='GET')return await identityEvidence(request,path[1],path[2]);
+  if(route==='adult-consent'&&path.length===1&&['GET','POST'].includes(method))return await adultConsent(request);
+  if(route==='publications'&&path.length===1&&['GET','POST'].includes(method))return await publications(request);
+  if(route==='verification'&&path.length===1&&['GET','POST'].includes(method))return await identity(request);
   if(route==='calls'&&path.length===1&&['GET','POST'].includes(method))return await videoCalls(request);
   if(route==='media-status'&&path.length===2&&method==='GET')return await mediaStatus(request,path[1]);
   if(route==='admin'&&path.length===2&&['GET','POST'].includes(method))return await admin(request,path[1]);

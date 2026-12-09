@@ -37,6 +37,7 @@ try{
   assert.equal(await dialog.locator('form').evaluate(form=>form.noValidate),true);
   await dialog.getByRole('button',{name:'Crear mi cuenta',exact:true}).click();
   await dialog.getByText('Escribe tu nombre.',{exact:true}).waitFor();await dialog.getByText('Escribe tu correo electrónico.',{exact:true}).waitFor();
+  await dialog.getByText('Confirma tu contraseña.',{exact:true}).waitFor();
   assert.equal(await dialog.locator('input[name="name"]').evaluate(input=>input===document.activeElement),true);
   assert.equal(requests,0);
   await dialog.getByLabel('Tu nombre',{exact:true}).fill('Usuario válido');await dialog.getByLabel('Correo electrónico',{exact:true}).fill('correo-invalido');await dialog.getByLabel('Contraseña',{exact:true}).fill('corta');
@@ -46,10 +47,17 @@ try{
   assert.equal(await page.evaluate(()=>window.__nativeInvalid),0);assert.equal(requests,0);
   await page.screenshot({path:`.data/qa/auth-validation/register-${width}.png`});
   await dialog.getByLabel('Correo electrónico',{exact:true}).fill(email.toUpperCase());await dialog.getByLabel('Contraseña',{exact:true}).fill(password);await dialog.getByRole('checkbox',{name:'Confirmo que tengo 18 años o más.'}).check();
+  await dialog.getByLabel('Confirmar contraseña',{exact:true}).fill(password+'x');
+  await dialog.getByRole('button',{name:'Crear mi cuenta',exact:true}).click();await dialog.getByText('Las contraseñas no coinciden.',{exact:true}).waitFor();assert.equal(requests,0);
+  assert.equal(await dialog.getByLabel('Confirmar contraseña',{exact:true}).evaluate(input=>input===document.activeElement),true);
+  await dialog.getByRole('button',{name:'Mostrar confirmación de contraseña',exact:true}).click();assert.equal(await dialog.getByLabel('Confirmar contraseña',{exact:true}).getAttribute('type'),'text');await dialog.getByRole('button',{name:'Ocultar confirmación de contraseña',exact:true}).click();
+  await dialog.getByLabel('Confirmar contraseña',{exact:true}).fill(password);await dialog.getByText('Las contraseñas no coinciden.',{exact:true}).waitFor({state:'hidden'});
+  await dialog.getByLabel('Contraseña',{exact:true}).fill(password+'y');await dialog.getByText('Las contraseñas no coinciden.',{exact:true}).waitFor();await dialog.getByLabel('Contraseña',{exact:true}).fill(password);await dialog.getByText('Las contraseñas no coinciden.',{exact:true}).waitFor({state:'hidden'});
   const duplicate=await submit(page,'Crear mi cuenta','/api/auth/sign-up/email');assert.equal(duplicate.status(),409);
   assert.equal((await duplicate.json()).code,'EMAIL_ALREADY_REGISTERED');
   await dialog.getByRole('heading',{name:'Qué gusto verte.',exact:true}).waitFor();await dialog.getByText('Ya existe una cuenta con este correo. Inicia sesión para continuar.',{exact:true}).waitFor();
   assert.equal(await dialog.getByLabel('Correo electrónico',{exact:true}).inputValue(),email);assert.equal(await dialog.getByLabel('Contraseña',{exact:true}).inputValue(),'');
+  assert.equal(await dialog.locator('input[name="passwordConfirmation"]').count(),0);
   assert.equal(await dialog.getByLabel('Contraseña',{exact:true}).evaluate(input=>input===document.activeElement),true);
   await dialog.getByLabel('Contraseña',{exact:true}).fill('Contraseña incorrecta para QA');const wrong=await submit(page,'Iniciar sesión','/api/auth/sign-in/email');assert.equal(wrong.status(),401);
   await dialog.getByText('Tu contraseña es incorrecta.',{exact:true}).waitFor();assert.equal(await dialog.getByLabel('Contraseña',{exact:true}).getAttribute('aria-invalid'),'true');

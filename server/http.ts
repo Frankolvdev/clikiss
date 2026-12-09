@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authentication } from "./auth";
 import { isSuspended,allowRequest } from "./access";
 
-export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
+export class HttpError extends Error { constructor(public status: number, message: string,public code?:string) { super(message); } }
 export async function viewer(request: Request) {
   if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET) return null;
   const session = await authentication().api.getSession({ headers: request.headers });
@@ -33,7 +33,7 @@ export async function body<T>(request: Request, schema: z.ZodType<T>): Promise<T
 }
 export function json(data: unknown, status = 200) { return Response.json(data, { status, headers: { "Cache-Control": "no-store" } }); }
 export function failure(error: unknown) {
-  if (error instanceof HttpError) return json({ message: error.message },error.status);
+  if (error instanceof HttpError) return json({ message: error.message,...(error.code?{code:error.code}:{}) },error.status);
   if (error instanceof z.ZodError) return json({ message: "Revisa los datos enviados." },400);
   // Never return SQL, connection URLs, credentials or internal errors to the browser.
   return json({ message: "El servicio no está disponible. Inténtalo más tarde." },503);

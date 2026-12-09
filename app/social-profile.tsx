@@ -13,7 +13,8 @@ import StoryCarousel from "./story-carousel";
 import PostInteractions from "./post-interactions";
 import UploadEditor, {preparePhoto, type VideoOptions} from "./upload-editor";
 import PhotoCropper from "./photo-cropper";
-import {send} from "./api-client";
+import {ensurePublicationAccess,PublicationAccessDeferred} from './publication-access';
+import {api,send} from "./api-client";
 import { activeStories, canReview, emptySocialRecord, readSocialRecord, writeSocialRecord, type SocialPost, type SocialRecord } from "./social-store";
 
 type Person = Pick<Profile, "id" | "name" | "age" | "location" | "bio" | "interests" | "image" | "adventureAvailable" | "avatarVideo">;
@@ -21,7 +22,8 @@ type Props = { profile: Person; contacts: Profile[]; onClose: () => void; onCont
 
 export default function SocialProfile({ profile, contacts, onClose, onContact, initialStoryId }: Props) {
   const { user, requireAccount } = useAuth();
-  const own = Boolean(user) && profile.id === "me";
+  const own = Boolean(user) && (profile.id === "me" || profile.id === user?.id);
+  const [composerReady,setComposerReady]=useState(false),[checkingAccess,setCheckingAccess]=useState(false);
   const [record, setRecord] = useState<SocialRecord>(() => emptySocialRecord(profile.id));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -41,11 +43,14 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
   const [stars, setStars] = useState(5);
   const root = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(()=>{if(!own)return;let active=true;void api<{approved:boolean}>('verification').then(state=>{if(active&&state.approved)setComposerReady(true);}).catch(()=>{});return()=>{active=false;};},[own]);
 
   useEffect(() => {
-    let cancelled = false;
-    readSocialRecord(profile.id).then((saved) => { if (!cancelled) { setRecord(saved); if (initialStoryId) setStory(activeStories(saved.posts, Date.now()).find((item) => item.id === initialStoryId) ?? null); } }).catch((err) => { if (!cancelled) setError(err.message); }).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    let active=true,request=0;
+    const refresh=()=>{const current=++request;void readSocialRecord(profile.id).then(saved=>{if(active&&current===request){setRecord(saved);if(initialStoryId)setStory(activeStories(saved.posts.filter(post=>!post.moderation),Date.now()).find(item=>item.id===initialStoryId)??null);}}).catch(err=>{if(active&&current===request)setError(err.message);}).finally(()=>{if(active&&current===request)setLoading(false);});};
+    refresh();const update=()=>{if(document.visibilityState==='visible')refresh();};
+    window.addEventListener('focus',update);window.addEventListener('conecta-social-update',update);window.addEventListener('conecta-profile-update',update);const timer=setInterval(update,10000);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',update);window.removeEventListener('conecta-social-update',update);window.removeEventListener('conecta-profile-update',update);};
   }, [profile.id, initialStoryId]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -60,10 +65,11 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
     if (!requireAccount()) return false;
     setBusy(true); setError(""); setNotice("");
     try { await writeSocialRecord(next); setRecord(next); return true; }
-    catch (err) { setError(err instanceof Error ? err.message : "No se pudo guardar el contenido."); return false; }
+    catch (err) { if(!(err instanceof PublicationAccessDeferred))setError(err instanceof Error ? err.message : "No se pudo guardar el contenido."); return false; }
     finally { setBusy(false); }
   }
 
+  async function beginCompose(story=false){if(!requireAccount()||checkingAccess)return;setCheckingAccess(true);setError('');try{if(await ensurePublicationAccess()){setComposerReady(true);setStoryMode(story);requestAnimationFrame(()=>fileInput.current?.scrollIntoView({behavior:'smooth',block:'center'}));}}catch(error){setError((error as Error).message);}finally{setCheckingAccess(false);}}
   function validateFile(selected: File, imageOnly = false,maxImageMB=8) {
     const image = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(selected.type);
     const video = ["video/mp4", "video/webm"].includes(selected.type);
@@ -82,7 +88,7 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
       const post: SocialPost = { ...videoOptions, ...(await mediaDimensions(prepared)), id: crypto.randomUUID(), caption: caption.trim(), createdAt: Date.now(), kind, media: prepared, story: storyMode };
       if (await save({ ...record, posts: [...record.posts.filter((item) => !item.story || Date.now() - item.createdAt < 86400000), post] })) {
         setRecord(await readSocialRecord(profile.id));setFile(null); setCaption(""); if (fileInput.current) fileInput.current.value = "";
-        setNow(Date.now()); setNotice(storyMode ? "Historia publicada. Visible durante 24 horas." : "Publicación publicada.");
+        setNow(Date.now()); setNotice("Archivo enviado a revisión. Será visible después de aprobarse.");
       }
     } catch (err) { setError((err as Error).message); } finally {setBusy(false);}
   }
@@ -99,7 +105,7 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
   async function saveCrop(selected:File){
     if(!crop||!own)throw new Error('No se pudo guardar la foto.');
     if(!await save({...record,[crop.field]:selected}))throw new Error('No se pudo guardar la foto. Intenta de nuevo.');
-    setRecord(await readSocialRecord(profile.id));setCrop(null);setNotice('Foto guardada.');window.dispatchEvent(new Event('conecta-profile-update'));
+    setRecord(await readSocialRecord(profile.id));setCrop(null);setNotice('Foto enviada a revisión. Será visible después de aprobarse.');window.dispatchEvent(new Event('conecta-profile-update'));
   }
   async function resetCardPhoto(){
     if(!own||busy)return;setBusy(true);setError('');
@@ -122,11 +128,11 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
     const reviewerId = "me";
     if (!invitation || !reviewText.trim() || busy || loading || !canReview(record, invitation.id, reviewerId)) return;
     const review = { id: crypto.randomUUID(), invitationId: invitation.id, authorId: reviewerId, authorName: invitation.recipientName, text: reviewText.trim(), stars, createdAt: Date.now(), simulated: false };
-    if (await save({ ...record, reviews: [...record.reviews, review] })) { setReviewText("");  setNotice("Reseña publicada por invitación. El encuentro no está verificado."); }
+    if (await save({ ...record, reviews: [...record.reviews, review] })) { setReviewText("");setRecord(await readSocialRecord(profile.id));setNotice('Reseña enviada a revisión. Se mostrará cuando sea aprobada.'); }
   }
 
-  const stories = activeStories(record.posts, now);
-  const posts = record.posts.filter((post) => !post.story && (tab !== "videos" || post.kind === "video")).sort((a, b) => b.createdAt - a.createdAt);
+  const stories = activeStories(record.posts.filter(post=>!post.moderation), now);
+  const posts = record.posts.filter((post) => (!post.story || Boolean(post.moderation)) && (tab !== "videos" || post.kind === "video")).sort((a, b) => b.createdAt - a.createdAt);
   const eligibleInvitation = record.invitations.find((item) => item.recipientId === "me" && canReview(record, item.id, "me"));
   const reviewable = Boolean(user && eligibleInvitation && canReview(record, eligibleInvitation.id, eligibleInvitation.recipientId));
 
@@ -149,10 +155,10 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
         <p className="social-bio">{profile.bio}</p><div className="tile-tags">{profile.interests.map((interest, index) => <span className="interest-tag" key={`${interest}-${index}`}>{interest}</span>)}</div>
         
         {loading && <p role="status">Cargando perfil…</p>}{error && <p className="social-error" role="alert">{error}</p>}{notice && <p className="social-notice" role="status">{notice}</p>}
-        <StoryCarousel className="social-stories">{own && <button type="button" className="story-add" disabled={loading || busy} onClick={() => { setStoryMode(true); fileInput.current?.click(); }}><span><Plus size={22} /></span>Tu historia</button>}{stories.map((item) => <button type="button" className="story-ring" key={item.id} onClick={() => setStory(item)}><span>{item.kind === "video" ? <BlobMedia fallback={item.posterUrl} loopSrc={item.previewUrl} alt="Portada de historia" /> : <BlobMedia blob={item.media} fallback={item.mediaUrl} alt="Historia" />}</span><small>{new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(item.createdAt)}</small></button>)}</StoryCarousel>
-        {own && <form className="social-composer" onSubmit={upload}><div className="social-composer-heading"><ImagePlus size={18} /><strong>Comparte un momento</strong><label><input type="checkbox" checked={storyMode} onChange={(event) => setStoryMode(event.target.checked)} /> Historia · 24 h</label></div><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={loading || busy} onChange={(event) => { const selected = event.target.files?.[0]; setFile(null); if (selected) { try { validateFile(selected); setFile(selected);setVideoOptions({}); setError(""); } catch (err) { setError((err as Error).message); } } }} /><small>Fotos hasta 8 MB · Videos hasta 25 MB</small>{file && <UploadEditor key={`${file.name}-${file.size}-${file.lastModified}`} file={file} disabled={busy} onFile={setFile} options={videoOptions} onOptions={setVideoOptions}/>}<textarea maxLength={500} rows={2} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Cuenta algo sobre este momento…" aria-label="Descripción de la publicación" /><button type="submit" className="like-button" disabled={!file || busy || loading}>{busy ? "Guardando…" : storyMode ? "Publicar historia" : "Publicar"}</button></form>}
+        <StoryCarousel className="social-stories">{own && <button type="button" className="story-add" disabled={loading || busy||checkingAccess} onClick={() => void beginCompose(true)}><span><Plus size={22} /></span>Tu historia</button>}{stories.map((item) => <button type="button" className="story-ring" key={item.id} onClick={() => setStory(item)}><span>{item.kind === "video" ? <BlobMedia fallback={item.posterUrl} loopSrc={item.previewUrl} alt="Portada de historia" /> : <BlobMedia blob={item.media} fallback={item.mediaUrl} alt="Historia" />}</span><small>{new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(item.createdAt)}</small></button>)}</StoryCarousel>
+        {own&&!composerReady&&<div className="social-composer-gate"><p>Comparte una foto, un video o una historia con la comunidad.</p><button type="button" className="like-button" disabled={busy||loading||checkingAccess} onClick={()=>void beginCompose()}>{checkingAccess?'Comprobando\u2026':'Compartir un momento'}</button></div>}{own&&composerReady&&<form className="social-composer" onSubmit={upload}><div className="social-composer-heading"><ImagePlus size={18} /><strong>Comparte un momento</strong><label><input type="checkbox" checked={storyMode} onChange={(event) => setStoryMode(event.target.checked)} /> Historia · 24 h</label></div><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={loading || busy} onChange={(event) => { const selected = event.target.files?.[0]; setFile(null); if (selected) { try { validateFile(selected); setFile(selected);setVideoOptions({}); setError(""); } catch (err) { setError((err as Error).message); } } }} /><small>Fotos hasta 8 MB · Videos hasta 25 MB</small>{file && <UploadEditor key={`${file.name}-${file.size}-${file.lastModified}`} file={file} disabled={busy} onFile={setFile} options={videoOptions} onOptions={setVideoOptions}/>}<textarea maxLength={500} rows={2} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Cuenta algo sobre este momento…" aria-label="Descripción de la publicación" /><button type="submit" className="like-button" disabled={!file || busy || loading}>{busy ? "Guardando…" : storyMode ? "Publicar historia" : "Publicar"}</button></form>}
         <div className="social-tabs" role="group" aria-label="Contenido del perfil"><button type="button" aria-pressed={tab === "posts"} className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}><Grid2X2 size={17} /> Publicaciones</button><button type="button" aria-pressed={tab === "videos"} className={tab === "videos" ? "active" : ""} onClick={() => setTab("videos")}><Film size={17} /> Videos</button>{profile.adventureAvailable && <button type="button" aria-pressed={tab === "reviews"} className={tab === "reviews" ? "active" : ""} onClick={() => setTab("reviews")}><Star size={17} /> Reseñas</button>}</div>
-        {tab !== "reviews" ? posts.length ? <div className="social-post-grid">{posts.map((post) => <article className="social-post" key={post.id}><ProfilePostMedia post={post} alt={post.caption || `Publicación de ${profile.name}`} /><PostInteractions post={post} onRefresh={async()=>setRecord(await readSocialRecord(profile.id))}/><div><p>{post.caption}</p><time>{new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(post.createdAt)}</time>{own && <button type="button" className="social-delete" disabled={busy} aria-label="Eliminar publicación" onClick={() => void save({ ...record, posts: record.posts.filter((item) => item.id !== post.id) })}><Trash2 size={16} /></button>}</div></article>)}</div> : <div className="social-empty"><ImagePlus size={28} /><h3>{tab === "videos" ? "Todavía no hay videos" : "Cada historia empieza con un momento"}</h3><p>{own ? "Sube tu primera foto o video desde el formulario de arriba." : "Las publicaciones de esta persona aparecerán aquí."}</p></div> : <div className="social-reviews">
+        {tab !== "reviews" ? posts.length ? <div className="social-post-grid">{posts.map((post) => <article className="social-post" key={post.id}>{own&&post.moderation&&<div className="social-post-moderation" role="status"><strong>{post.story?'Historia · ':''}{{pending:'Pendiente de aprobación',rejected:'Rechazada',processing:'Procesando archivo',failed:'No se pudo procesar',hidden:'Oculta por moderación',restricted:'Publicación en pausa'}[post.moderation.state]}</strong><span>Solo tú puedes verla en tu perfil. No aparece para otras personas.</span>{post.moderation.reason&&<p>Motivo: {post.moderation.reason}</p>}</div>}<ProfilePostMedia post={post} alt={post.caption || `Publicación de ${profile.name}`} />{!post.moderation&&<PostInteractions post={post} onRefresh={async()=>setRecord(await readSocialRecord(profile.id))}/> }<div><p>{post.caption}</p><time>{new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(post.createdAt)}</time>{own && <button type="button" className="social-delete" disabled={busy} aria-label="Eliminar publicación" onClick={() => void save({ ...record, posts: record.posts.filter((item) => item.id !== post.id) })}><Trash2 size={16} /></button>}</div></article>)}</div> : <div className="social-empty"><ImagePlus size={28} /><h3>{tab === "videos" ? "Todavía no hay videos" : "Cada historia empieza con un momento"}</h3><p>{own ? "Sube tu primera foto o video desde el formulario de arriba." : "Las publicaciones de esta persona aparecerán aquí."}</p></div> : <div className="social-reviews">
           <p className="social-local-note">Reseñas sobre encuentros no comerciales, habilitadas por invitación. La invitación no verifica el encuentro.</p>
           {own && <form className="review-invite-form" onSubmit={invite}><h3>Habilitar una reseña</h3><p>Invita a alguien de tus conversaciones. Solo podrá dejar una reseña.</p><label>Persona<select required value={recipient} onChange={(event) => setRecipient(event.target.value)} disabled={loading || busy}><option value="">Selecciona una conversación</option>{contacts.filter((contact) => !record.invitations.some((item) => item.recipientId === contact.id)).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}</select></label><label className="review-consent"><input type="checkbox" checked={encounterConfirmed} onChange={(event) => setEncounterConfirmed(event.target.checked)} required /> Confirmo que tuvimos un encuentro no comercial.</label><button type="submit" className="direct-contact-button" disabled={!recipient || !encounterConfirmed || loading || busy}>Habilitar reseña</button>{!contacts.length && <small>Inicia una conversación para poder invitar a esa persona.</small>}</form>}
           {own && record.invitations.map((invitation) => { const used = record.reviews.some((review) => review.invitationId === invitation.id); return <div key={invitation.id} className="review-invitation"><span>{invitation.recipientName} · {used ? "Reseña publicada" : "Invitación pendiente"}</span>{!used && <><button type="button" disabled={busy} onClick={() => void save({ ...record, invitations: record.invitations.filter((item) => item.id !== invitation.id) })}>Revocar</button></>}</div>; })}

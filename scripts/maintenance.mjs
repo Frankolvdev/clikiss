@@ -10,8 +10,9 @@ try{
  await db.query("UPDATE media_assets SET status='failed' WHERE status='processing' AND processing_attempts>=3 AND processing_started_at<now()-interval '5 minutes'");
  await db.query('DELETE FROM realtime_tickets WHERE expires_at<now()');
  await db.query('DELETE FROM chat_typing WHERE expires_at<now()');
+ await db.query("DELETE FROM identity_webhook_events WHERE received_at<now()-interval '30 days'");
  await db.query('DELETE FROM rate_limits WHERE bucket < floor(extract(epoch FROM now())/60)-120');
- await db.query("DELETE FROM posts p WHERE (p.expires_at<now()-interval '24 hours' OR p.deleted_at<now()-interval '24 hours') AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.post_id=p.id)");
+ await db.query("DELETE FROM posts p WHERE (p.expires_at<now()-interval '24 hours' AND p.publication_started_at IS NOT NULL OR p.deleted_at<now()-interval '24 hours') AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.post_id=p.id)");
  await db.query(`WITH removed AS (DELETE FROM media_assets m WHERE m.created_at<now()-interval '24 hours'
   AND NOT EXISTS(SELECT 1 FROM posts p WHERE p.media_id=m.id)
   AND NOT EXISTS(SELECT 1 FROM profiles p WHERE p.avatar_id=m.id OR p.cover_id=m.id OR p.card_photo_id=m.id)

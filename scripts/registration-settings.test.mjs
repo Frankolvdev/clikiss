@@ -15,6 +15,7 @@ test('registration policy is persistent, admin-only, audited and protected again
  try{
   await db.query('CREATE TABLE "user"(id text PRIMARY KEY,"emailVerified" boolean); CREATE TABLE staff_roles(user_id text PRIMARY KEY,role text); CREATE TABLE audit_events(actor_id text,action text,target_id text,details jsonb)');
   await db.query(await readFile(new URL('../db/migrations/015_registration_settings.sql',import.meta.url),'utf8'));
+  await db.query(await readFile(new URL('../db/migrations/035_platform_name.sql',import.meta.url),'utf8'));
   await db.query('INSERT INTO "user" VALUES(\'admin\',true),(\'moderator\',true),(\'member\',false),(\'unverified-admin\',false)');
   await db.query("INSERT INTO staff_roles VALUES('admin','admin'),('moderator','moderator'),('unverified-admin','admin')");
   assert.equal((await registrationSettings(db)).requireEmailVerification,true);

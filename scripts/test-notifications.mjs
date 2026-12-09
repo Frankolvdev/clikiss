@@ -18,6 +18,7 @@ try{
  await db.query('INSERT INTO messages(id,conversation_id,sender_id,body) VALUES($1,$2,$3,$4)',[randomUUID(),conversation,other,'Hola, qué gusto conectar contigo.']);
  browser=await chromium.launch({channel:'msedge',headless:true});const context=await browser.newContext({viewport:{width:390,height:844}});
  assert((await context.request.post(origin+'/api/auth/sign-in/email',{headers:{Origin:origin},data:{email,password}})).ok());
+ assert((await context.request.post(origin+'/api/v1/adult-consent',{headers:{Origin:origin},data:{adult:true,acceptTerms:true,version:'adult-terms-2026-v1'}})).ok());
  const page=await context.newPage();await page.goto(origin);const trigger=page.getByRole('button',{name:'Notificaciones',exact:true});await trigger.waitFor();assert.equal(await trigger.count(),1);
  await trigger.click();const dialog=page.getByRole('dialog',{name:'Notificaciones',exact:true});await dialog.waitFor();await dialog.getByText('María García',{exact:true}).waitFor();await dialog.getByText('Hola, qué gusto conectar contigo.',{exact:true}).waitFor();assert.equal(await trigger.getAttribute('aria-expanded'),'true');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await dialog.getByRole('button',{name:/Sin leer/}).click();assert.equal(await dialog.locator('.notification-row').count(),1);await page.screenshot({path:'.data/qa/notifications-mobile.png'});
  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});assert.equal(await trigger.getAttribute('aria-expanded'),'false');assert(await trigger.evaluate(el=>el===document.activeElement));
@@ -25,5 +26,5 @@ try{
  await page.setViewportSize({width:1440,height:1000});assert.equal(await trigger.count(),1);await trigger.click();await dialog.waitFor();await dialog.getByRole('button',{name:/Sin leer/}).click();await dialog.getByRole('heading',{name:'Estás al día'}).waitFor();await page.screenshot({path:'.data/qa/notifications-desktop.png'});await dialog.getByRole('button',{name:'Cerrar notificaciones'}).click();await dialog.waitFor({state:'hidden'});
  console.log('OK: un solo icono móvil/escritorio, mensajes reales y filtros, navegación al chat y lectura, cierre con Escape, foco restaurado, panel móvil sin desbordamiento. Sin correos ni permisos solicitados.');
 }catch(error){if(browser){const page=browser.contexts()[0]?.pages()[0];if(page)await page.screenshot({path:'.data/qa/notifications-failure.png'});}throw error;}finally{
- if(browser)await browser.close();await db.query('DELETE FROM conversations WHERE id=$1',[conversation]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[[actor,other]]);await db.end();
+ if(browser)await browser.close();await db.query('DELETE FROM conversations WHERE id=$1',[conversation]);await db.query('DELETE FROM audit_events WHERE actor_id=ANY($1::text[])',[[actor,other]]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[[actor,other]]);await db.end();
 }

@@ -4,6 +4,7 @@ import {useRef, useState} from "react";
 import {Heart, Bookmark, MessageCircle, Trash2, Send} from "lucide-react";
 import {useAuth} from "./auth-context";
 import {feedDataSource} from "./feed-source";
+import {PublicationAccessDeferred} from './publication-access';
 import type {PostCommand} from "./feed-model";
 import type {SocialPost} from "./social-store";
 
@@ -11,15 +12,16 @@ export default function PostInteractions({post, onRefresh}: {post: SocialPost; o
   const {requireAccount} = useAuth();
   const [busy, setBusy] = useState(false), [text, setText] = useState(""), [open, setOpen] = useState(false), [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const [notice,setNotice]=useState('');
   async function act(command: PostCommand) {
     if (!requireAccount() || busy) return;
-    setBusy(true); setError("");
+    setBusy(true); setError("");setNotice('');
     try {
       await feedDataSource.mutate("", post.id, command);
       await onRefresh();
       window.dispatchEvent(new Event("conecta-social-update"));
-      if (command.type === "add-comment") {setText(""); input.current?.focus();}
-    } catch (err) {setError((err as Error).message);}
+      if (command.type === "add-comment") {setText("");setNotice('Comentario enviado a revisión. Se mostrará cuando sea aprobado.'); input.current?.focus();}
+    } catch (err) {if(!(err instanceof PublicationAccessDeferred))setError((err as Error).message);}
     finally {setBusy(false);}
   }
   const liked = post.likedBy?.includes("me") ?? false;
@@ -31,6 +33,7 @@ export default function PostInteractions({post, onRefresh}: {post: SocialPost; o
     if (!open) requestAnimationFrame(() => input.current?.focus());
   }
   return <section className="profile-interactions" aria-label="Interacciones de la publicación">
+    {notice&&<p role="status" className="social-notice">{notice}</p>}
     <div className="profile-action-bar">
       <button type="button" disabled={busy} aria-label="Me gusta" aria-pressed={liked} onClick={() => void act({type:"like", value:!liked})}><Heart size={22} fill={liked ? "currentColor" : "none"}/></button>
       <button type="button" aria-label="Comentar" aria-expanded={open} onClick={toggleComments}><MessageCircle size={22}/></button>

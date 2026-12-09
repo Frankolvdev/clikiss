@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {Pool} from 'pg';
+import nextEnv from '@next/env';
+import {declareParticipants,respondParticipation} from '../shared/publication-participants.mjs';
+nextEnv.loadEnvConfig(process.cwd(),true);
+test('publication requires adult owner, declared verified participants, exact consent and moderation; withdrawal hides it',async()=>{
+ if(!['localhost','127.0.0.1'].includes(new URL(process.env.DATABASE_URL).hostname))throw Error('Local database only.');
+ const root=new Pool({connectionString:process.env.DATABASE_URL,max:1}),schema='participants_test_'+randomUUID().replaceAll('-','');await root.query(`CREATE SCHEMA ${schema}`);
+ const db=new Pool({connectionString:process.env.DATABASE_URL,options:`-c search_path=${schema},public`,max:3});
+ try{
+  await db.query('CREATE TABLE "user"(id text PRIMARY KEY,name text,email text); CREATE TABLE media_assets(id uuid PRIMARY KEY,owner_id text REFERENCES "user"(id) ON DELETE CASCADE,mime text,status text,created_at timestamptz DEFAULT now()); CREATE TABLE user_blocks(user_id text,target_id text); CREATE TABLE media_deletions(object_key text PRIMARY KEY,created_at timestamptz DEFAULT now()); CREATE TABLE audit_events(actor_id text,action text,target_id text,details jsonb)');
+  for(const name of ['018_identity_and_media_review.sql','019_photo_face_match.sql','020_publication_participants.sql','023_manual_identity.sql'])await db.query(await readFile(new URL('../db/migrations/'+name,import.meta.url),'utf8'));
+  await db.query("INSERT INTO \"user\" VALUES('owner','Owner','owner@example.test'),('participant','Participant','participant@example.test'),('stranger','Stranger','stranger@example.test')");
+  const asset=randomUUID();await db.query("INSERT INTO media_assets(id,owner_id,mime,status) VALUES($1,'owner','video/mp4','ready')",[asset]);
+  const revision=async()=>(await db.query('SELECT review_revision FROM media_assets WHERE id=$1',[asset])).rows[0].review_revision;
+  const declarationRevision=async()=>(await db.query('SELECT participants_revision FROM media_assets WHERE id=$1',[asset])).rows[0].participants_revision;
+  const visible=async()=>(await db.query('SELECT media_is_public($1) AS allowed',[asset])).rows[0].allowed;
+  const approve=async()=>db.query("UPDATE media_assets SET review_state='approved',review_session_id=(SELECT session_id FROM identity_verifications WHERE user_id='owner'),approved_participants_revision=participants_revision WHERE id=$1",[asset]);
+  const verify=async user=>{const session=randomUUID();await db.query("INSERT INTO identity_submissions(id,user_id,status,challenge,challenge_expires_at,valid_until) VALUES($1,$2,'approved','QA-TEST',now()+interval '1 day',now()+interval '1 day')",[session,user]);await db.query("INSERT INTO adult_consents VALUES($1,'adult-terms-2026-v1',now()) ON CONFLICT DO NOTHING",[user]);await db.query("INSERT INTO identity_verifications(user_id,session_id,workflow_id,environment,status,is_adult,valid_until,launch_url,provider) VALUES($1,$2,$3,'live','approved',true,now()+interval '1 day',NULL,'manual') ON CONFLICT(user_id) DO UPDATE SET session_id=EXCLUDED.session_id",[user,session,randomUUID()]);};
+  await assert.rejects(declareParticipants(db,'owner',asset,0,[]),e=>e.status===403);await verify('owner');
+  await assert.rejects(declareParticipants(db,'stranger',asset,0,[]),e=>e.status===404);
+  await assert.rejects(declareParticipants(db,'owner',asset,0,['missing@example.test']),e=>e.status===400);
+  await assert.rejects(declareParticipants(db,'owner',asset,0,['owner@example.test']),e=>e.status===400);
+  await declareParticipants(db,'owner',asset,0,['participant@example.test']);const invitation=(await db.query('SELECT id FROM content_participants WHERE asset_id=$1',[asset])).rows[0].id;
+  await approve();assert.equal(await visible(),false,'Unverified participant blocks publication even with manual approval');
+  await assert.rejects(respondParticipation(db,'stranger',invitation,await declarationRevision(),'accept'),e=>e.status===404);
+  await assert.rejects(respondParticipation(db,'participant',invitation,await declarationRevision(),'accept'),e=>e.status===403);
+  await verify('participant');assert.equal(await visible(),false,'Identity alone is not consent');
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'accept');assert.equal(await visible(),false,'Fresh moderation is required after consent');
+  await approve();assert.equal(await visible(),true);
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'withdraw');assert.equal(await visible(),false);await approve();assert.equal(await visible(),false,'A moderator cannot override withdrawal');
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'accept');await approve();assert.equal(await visible(),true);
+  await verify('participant');assert.equal(await visible(),false,'New identity session invalidates earlier consent');
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'accept');await approve();assert.equal(await visible(),true);
+  await db.query("DELETE FROM adult_consents WHERE user_id='participant'");assert.equal(await visible(),false);await verify('participant');
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'accept');await approve();assert.equal(await visible(),true);
+  const stale=await declarationRevision();await declareParticipants(db,'owner',asset,await revision(),['participant@example.test']);assert.equal(await visible(),false);await assert.rejects(respondParticipation(db,'participant',invitation,stale,'accept'),e=>e.status===409);
+  await respondParticipation(db,'participant',invitation,await declarationRevision(),'accept');await approve();assert.equal(await visible(),true);
+  await db.query("DELETE FROM \"user\" WHERE id='participant'");assert.equal(await visible(),false,'Deletion does not silently erase a declared participant requirement');
+  await declareParticipants(db,'owner',asset,await revision(),[]);await approve();assert.equal(await visible(),true);
+  const current=await revision();const writes=await Promise.allSettled([declareParticipants(db,'owner',asset,current,[]),declareParticipants(db,'owner',asset,current,[])]);assert.equal(writes.filter(r=>r.status==='fulfilled').length,1);assert.equal(writes.filter(r=>r.status==='rejected'&&r.reason.status===409).length,1);
+ }finally{await db.end();await root.query(`DROP SCHEMA ${schema} CASCADE`);await root.end();}
+});

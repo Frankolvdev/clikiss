@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {mkdir,readFile,unlink} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import path from 'node:path';
+import {Pool} from 'pg';
+import {chromium} from 'playwright';
+import {hashPassword} from 'better-auth/crypto';
+import sharp from 'sharp';
+import ffmpeg from 'ffmpeg-static';
+import nextEnv from '@next/env';
+import {removeMedia} from '../shared/media-storage.mjs';
+import {ADULT_POLICY_VERSION} from '../shared/adult-consent.mjs';
+nextEnv.loadEnvConfig(process.cwd(),true);
+const origin=process.env.APP_URL??'http://localhost:3000';
+if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname)||!['localhost','127.0.0.1'].includes(new URL(process.env.DATABASE_URL).hostname)||process.env.S3_BUCKET)throw Error('Local services and storage only.');
+const db=new Pool({connectionString:process.env.DATABASE_URL}),tag=randomUUID(),password='QA-'+tag+'!',hash=await hashPassword(password),ids=[],assets=[],contexts=[];
+const browser=await chromium.launch({channel:'msedge',headless:true}),guest=await browser.newContext();contexts.push(guest);
+const post=(ctx,route,data)=>ctx.request.post(origin+'/api/v1/'+route,{headers:{Origin:origin},data});
+const acceptAdult=ctx=>post(ctx,'adult-consent',{adult:true,acceptTerms:true,version:ADULT_POLICY_VERSION});
+const bytes=await sharp({create:{width:180,height:240,channels:3,background:'#b63557'}}).png().toBuffer();
+const upload=(ctx,emails=[],file=bytes,mime='image/png')=>ctx.request.post(origin+'/api/v1/media',{headers:{Origin:origin},multipart:{declaration:JSON.stringify({emails,ownerConfirmed:true}),file:{name:mime.startsWith('video')?'fixture.mp4':'fixture.png',mimeType:mime,buffer:file}}});
+const verify=async id=>{const session=randomUUID();await db.query("INSERT INTO identity_submissions(id,user_id,status,challenge,challenge_expires_at,valid_until) VALUES($1,$2,'approved','QA-TEST',now()+interval '1 day',now()+interval '1 day')",[session,id]);return db.query("INSERT INTO identity_verifications(user_id,session_id,workflow_id,environment,status,is_adult,valid_until,launch_url,provider) VALUES($1,$2,$3,'live','approved',true,now()+interval '1 day',NULL,'manual') ON CONFLICT(user_id) DO UPDATE SET status='approved',is_adult=true,valid_until=now()+interval '1 day',session_id=EXCLUDED.session_id",[id,session,randomUUID()]);};
+let videoPath;
+try{
+ const fixtures={};for(const role of ['admin','owner','participant','stranger']){
+  const id=randomUUID(),email=`workflow-${role}-${tag}@example.test`;ids.push(id);
+  await db.query('INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt") VALUES($1,$2,$3,true,now(),now())',[id,'QA '+role,email]);
+  await db.query('INSERT INTO account(id,"accountId","providerId","userId",password,"createdAt","updatedAt") VALUES($1,$2,\'credential\',$2,$3,now(),now())',[randomUUID(),id,hash]);
+  await db.query('INSERT INTO profiles(user_id,name,published) VALUES($1,$2,true) ON CONFLICT(user_id) DO UPDATE SET published=true',[id,'QA '+role]);
+  if(role==='admin')await db.query("INSERT INTO staff_roles(user_id,role) VALUES($1,'admin')",[id]);
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);let response;
+  for(let retry=0;retry<6;retry++){response=await context.request.post(origin+'/api/auth/sign-in/email',{headers:{Origin:origin},data:{email,password}});if(response.status()!==429)break;await new Promise(resolve=>setTimeout(resolve,11000));}assert.equal(response.status(),200);fixtures[role]={id,email,context};
+ }
+ const {admin,owner,participant,stranger}=fixtures;
+ assert.equal((await guest.request.get(origin+'/terms-and-conditions')).status(),200);assert.equal((await guest.request.get(origin+'/api/v1/publications')).status(),401);
+ assert.equal((await post(owner.context,'adult-consent',{adult:false,acceptTerms:true,version:ADULT_POLICY_VERSION})).status(),400);
+ const ownerPage=await owner.context.newPage();await ownerPage.goto(origin+'/');const adult=ownerPage.locator('dialog.adult-confirmation');await adult.waitFor();assert.equal(await adult.getByRole('button',{name:'Confirmar y continuar'}).isEnabled(),false);assert.equal(await adult.getByRole('link',{name:'Términos y Condiciones'}).getAttribute('href'),'/terms-and-conditions');
+ await adult.getByRole('checkbox').check();await adult.getByRole('button',{name:'Confirmar y continuar'}).click();await adult.waitFor({state:'hidden'});await ownerPage.locator('.app-splash').waitFor({state:'hidden'});
+ for(const actor of [admin,participant,stranger])assert.equal((await acceptAdult(actor.context)).status(),200);
+ assert.equal((await upload(owner.context)).status(),403,'Age declaration alone does not permit publishing');
+ await verify(owner.id);
+ const uploaded=await upload(owner.context,[participant.email]);assert.equal(uploaded.status(),201);const asset=(await uploaded.json()).id;assets.push(asset);
+ const fileUrl=origin+'/api/v1/media/'+asset;
+ assert.equal((await guest.request.get(fileUrl)).status(),404);assert.equal((await owner.context.request.get(fileUrl)).status(),404);assert.equal((await owner.context.request.get(fileUrl+'?review=1')).status(),200);assert.equal((await stranger.context.request.get(fileUrl+'?review=1')).status(),404);
+ assert.equal((await participant.context.request.get(fileUrl+'?review=1')).status(),404,'An unverified invitee cannot preview the image');
+ const postId=randomUUID();assert.equal((await post(owner.context,'posts',{id:postId,mediaId:asset,caption:'QA publication pending all participants',story:false})).status(),201);
+ const publicPost=async()=>((await (await guest.request.get(origin+'/api/v1/social/'+owner.id)).json()).posts).some(p=>p.id===postId);
+ assert.equal(await publicPost(),false);
+ let inbox=await (await participant.context.request.get(origin+'/api/v1/publications')).json();const invitation=inbox.invitations.find(i=>i.asset_id===asset);assert(invitation);
+ assert.equal((await post(owner.context,'publications',{action:'accept',id:invitation.id,revision:invitation.revision,consent:true})).status(),404);
+ assert.equal((await post(participant.context,'publications',{action:'accept',id:invitation.id,revision:invitation.revision,consent:true})).status(),403);
+ const currentRevision=async()=>(await db.query('SELECT review_revision FROM media_assets WHERE id=$1',[asset])).rows[0].review_revision;
+ const review=async()=>({id:asset,revision:await currentRevision(),decision:'approved',reason:'QA full content reviewed against every adult identity',evidence:'QA owner identity fixture',ownershipConfirmed:true,participantEvidence:[{id:invitation.id,reference:'QA participant identity fixture'}]});
+ assert.equal((await post(admin.context,'admin/media-review',await review())).status(),409);
+ await verify(participant.id);assert.equal((await participant.context.request.get(fileUrl+'?review=1')).status(),200);assert.equal((await post(admin.context,'admin/media-review',await review())).status(),409,'Identity alone is not permission');
+ const participantPage=await participant.context.newPage();await participantPage.goto(origin+'/?verification=return');await participantPage.locator('.app-splash').waitFor({state:'hidden'});await participantPage.getByRole('button',{name:'Participaciones (1)',exact:true}).click();const inviteCard=participantPage.locator('.publication-list article').filter({hasText:'QA owner declaró'});await inviteCard.waitFor();assert.equal(await inviteCard.getByRole('button',{name:'Aceptar mi participación'}).isEnabled(),false);await inviteCard.getByRole('checkbox').check();const consented=participantPage.waitForResponse(r=>r.url().endsWith('/api/v1/publications')&&r.request().method()==='POST');await inviteCard.getByRole('button',{name:'Aceptar mi participación'}).click();assert.equal((await consented).status(),200);
+ assert.equal(await publicPost(),false,'Consent does not replace moderation');
+ assert.equal((await post(admin.context,'admin/media-review',{...await review(),participantEvidence:[]})).status(),400,'Each participant needs recorded moderator evidence');
+ const adminPage=await admin.context.newPage();await adminPage.goto(origin+'/admin');await adminPage.getByRole('button',{name:'Revisión de archivos',exact:true}).click();const assetCard=adminPage.locator('.media-review-grid article').filter({hasText:'QA owner'});await assetCard.getByRole('button',{name:'Aprobar',exact:true}).click();const modal=adminPage.getByRole('dialog');await modal.getByLabel('Motivo',{exact:true}).fill('QA full content reviewed against verified identities');await modal.getByLabel('Referencia de revisión del titular en Verificación de identidad (sin datos del documento)').fill('QA owner verification fixture');await modal.getByLabel('Referencia de revisión de QA participant').fill('QA participant verification fixture');await modal.getByRole('checkbox').check();const approved=adminPage.waitForResponse(r=>r.url().endsWith('/admin/media-review')&&r.request().method()==='POST');await modal.getByRole('button',{name:'Confirmar revisión'}).click();assert.equal((await approved).status(),200);await modal.waitFor({state:'hidden'});
+ assert.equal((await guest.request.get(fileUrl)).status(),200);assert.equal(await publicPost(),true);
+ const commentId=randomUUID();assert.equal((await participant.context.request.patch(origin+'/api/v1/posts/'+postId,{headers:{Origin:origin},data:{type:'add-comment',comment:{id:commentId,text:'QA comment awaiting review'}}})).status(),200);
+ const comments=async()=>(await (await guest.request.get(origin+'/api/v1/social/'+owner.id)).json()).posts.find(p=>p.id===postId).comments;
+ assert.equal((await comments()).some(c=>c.id===commentId),false);
+ assert.equal((await post(admin.context,'admin/text-review',{kind:'comment',id:commentId,revision:0,decision:'approved',reason:'QA text reviewed for public community rules'})).status(),200);assert.equal((await comments()).some(c=>c.id===commentId),true);
+ assert.equal((await post(admin.context,'admin/text-review',{kind:'comment',id:commentId,revision:0,decision:'rejected',reason:'QA stale review must fail'})).status(),409);
+ const range=await guest.request.get(fileUrl,{headers:{Range:'bytes=0-9'}});assert.equal(range.status(),206);
+ assert.equal((await post(owner.context,'posts',{id:randomUUID(),mediaId:asset,caption:'Unreviewed caption injection',story:false})).status(),409);
+ await mkdir('.data/qa/publications',{recursive:true});await adminPage.screenshot({path:'.data/qa/publications/admin-desktop.png',fullPage:true});
+ await participantPage.getByRole('button',{name:'Retirar consentimiento y ocultar archivo'}).click();await participantPage.getByText('Consentimiento retirado',{exact:true}).waitFor();assert.equal((await guest.request.get(fileUrl)).status(),404);assert.equal(await publicPost(),false);assert.equal((await post(admin.context,'admin/media-review',await review())).status(),409);
+ await participantPage.setViewportSize({width:390,height:844});await participantPage.screenshot({path:'.data/qa/publications/participant-mobile.png',fullPage:true});assert.equal(await participantPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ // Video uses real local encoding/processing; identities are synthetic SQL fixtures, not provider calls.
+ videoPath=path.resolve('.data/qa/publications/'+tag+'.mp4');const encoded=spawnSync(ffmpeg,['-f','lavfi','-i','color=c=black:s=96x96:d=1','-an','-c:v','libx264','-pix_fmt','yuv420p','-y',videoPath],{windowsHide:true});assert.equal(encoded.status,0);
+ const video=await upload(owner.context,[],await readFile(videoPath),'video/mp4');assert.equal(video.status(),201);const videoId=(await video.json()).id;assets.push(videoId);let ready=false;
+ for(let retry=0;retry<60;retry++){const status=await (await owner.context.request.get(origin+'/api/v1/media-status/'+videoId)).json();if(status.status==='ready'){ready=true;break;}assert.notEqual(status.status,'failed');await new Promise(resolve=>setTimeout(resolve,1000));}assert(ready,'Video worker must process the fixture');
+ const storyId=randomUUID();assert.equal((await post(owner.context,'posts',{id:storyId,mediaId:videoId,caption:'QA video awaiting human review',story:true})).status(),201);assert.equal((await db.query('SELECT publication_started_at FROM posts WHERE id=$1',[storyId])).rows[0].publication_started_at,null);assert.equal((await guest.request.get(origin+'/api/v1/media/'+videoId)).status(),404);
+ const videoRevision=(await db.query('SELECT review_revision FROM media_assets WHERE id=$1',[videoId])).rows[0].review_revision;
+ assert.equal((await post(admin.context,'admin/media-review',{id:videoId,revision:videoRevision,decision:'approved',reason:'QA entire video and preview manually reviewed',evidence:'QA owner verification fixture',ownershipConfirmed:true,participantEvidence:[]})).status(),200);
+ const expires=new Date((await db.query('SELECT expires_at FROM posts WHERE id=$1',[storyId])).rows[0].expires_at);assert(Math.abs(+expires-Date.now()-86400000)<10000);assert.equal((await guest.request.get(origin+'/api/v1/media/'+videoId)).status(),200);
+ // A declined owner verification immediately hides approved videos as well.
+ await db.query("UPDATE identity_verifications SET status='declined' WHERE user_id=$1",[owner.id]);assert.equal((await guest.request.get(origin+'/api/v1/media/'+videoId)).status(),404);
+ console.log('PASS: adult confirmation UI, no-ID signup boundary, upload gate, participant identity and individual consent, private previews, full moderator evidence, withdrawal, caption protection, video processing and story duration. No real identities or provider calls.');
+}finally{
+ for(const ctx of contexts)await ctx.close();await browser.close();
+ await db.query('DELETE FROM audit_events WHERE actor_id=ANY($1::text[]) OR target_id=ANY($1::text[])',[ids]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[ids]);
+ for(const asset of assets){await removeMedia(asset);await removeMedia(asset+'.preview');await removeMedia(asset+'.loop');}if(videoPath)await unlink(videoPath).catch(()=>{});await db.end();
+}

@@ -1,12 +1,15 @@
 "use client";
 
 import {normalizePersonName} from "../shared/person-name.mjs";
+import {useRouter} from 'next/navigation';
 import { createContext, useContext, useCallback, useEffect, useId, useRef, useState, type ReactNode, type FormEvent } from "react";
 type User = { id: string; email: string; emailVerified:boolean; emailVerificationRequired:boolean; user_metadata: { display_name: string; full_name: string } };
 type PolicySessionUser={id:string;email:string;emailVerified:boolean;name:string;emailVerificationRequired?:boolean};
 type Provider = "google" | "facebook" | "apple" | "azure";
 import { X, ArrowRight, Mail, Apple } from "lucide-react";
 import AuthPasswordField from './auth-password-field';
+import AdultConfirmation from './adult-confirmation';
+import AdventureChoices from './adventure-choices';
 import BrandLogo from "./brand-logo";
 import { clearSocialCache } from "./social-store";
 import { authClient } from "./auth-client";
@@ -18,6 +21,7 @@ const AuthContext = createContext<{ user: User | null; ready: boolean; canUseAcc
 export function useAuth() { const value = useContext(AuthContext); if (!value) throw new Error("AuthProvider required"); return value; }
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
+  const router=useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [initialCheckExpired,setInitialCheckExpired]=useState(false);
@@ -29,8 +33,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordConfirmation,setPasswordConfirmation]=useState('');
   const [name, setName] = useState("");
   const [consent,setConsent]=useState(false);
+  const [adventureOnRegistration,setAdventureOnRegistration]=useState(false);
   const [fieldErrors,setFieldErrors]=useState<AuthFieldErrors>({});
   const form=useRef<HTMLFormElement>(null);
   const formId=useId();
@@ -83,7 +89,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     const current = session.data?.user as PolicySessionUser | undefined;
     const timer = window.setTimeout(() => {
       if (accountId.current !== (current?.id ?? null)) { clearSocialCache(); accountId.current = current?.id ?? null; }
-      setUser(current ? { id: current.id, email: current.email, emailVerified:current.emailVerified,emailVerificationRequired:current.emailVerificationRequired!==false, user_metadata: { display_name: current.name, full_name: current.name } } : null);
+      setUser(previous=>{
+        if(!current)return null;
+        const required=current.emailVerificationRequired!==false;
+        if(previous?.id===current.id&&previous.email===current.email&&previous.emailVerified===current.emailVerified&&previous.emailVerificationRequired===required&&previous.user_metadata.display_name===current.name)return previous;
+        return {id:current.id,email:current.email,emailVerified:current.emailVerified,emailVerificationRequired:required,user_metadata:{display_name:current.name,full_name:current.name}};
+      });
       setReady(previous=>previous||initialCheckExpired||(!session.isPending&&optionsReady));
       if (current&&optionsReady) { setMode((value)=>value === "reset" ? value : current.emailVerified||current.emailVerificationRequired===false ? null : "verify"); if(!current.emailVerified&&current.emailVerificationRequired!==false)setEmail(current.email); setPassword(""); }
     }, 0);
@@ -107,19 +118,19 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("keydown", keydown);
     return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", keydown); previous?.focus(); };
   }, [mode]);
-  function openAuth(next: Mode = "register") { setError(""); setFieldErrors({}); setNotice(""); setPassword(""); if(next==='register')setConsent(false); setMode(next); void loadAuthOptions().catch(()=>{}); }
+  function openAuth(next: Mode = "register") { setError(""); setFieldErrors({}); setNotice(""); setPassword("");setPasswordConfirmation(''); if(next==='register'){setConsent(false);setAdventureOnRegistration(false);} setMode(next); void loadAuthOptions().catch(()=>{}); }
   function validateField(field:AuthField){
-    const {errors}=validateAuthForm(mode??'login',{name,email,password,consent,factorCode},backupCode);
-    setFieldErrors(current=>({...current,[field]:errors[field]??current[field]}));
+    const {errors}=validateAuthForm(mode??'login',{name,email,password,passwordConfirmation,consent,factorCode},backupCode);
+    setFieldErrors(current=>({...current,[field]:field==='passwordConfirmation'?errors[field]:errors[field]??current[field]}));
   }
   function editField(field:AuthField,value:string|boolean){
-    if(field==='name')setName(String(value));else if(field==='email'){setEmail(String(value));setNotice('');}else if(field==='password')setPassword(String(value));else if(field==='consent')setConsent(Boolean(value));else setFactorCode(String(value));
+    if(field==='name')setName(String(value));else if(field==='email'){setEmail(String(value));setNotice('');}else if(field==='password')setPassword(String(value));else if(field==='passwordConfirmation')setPasswordConfirmation(String(value));else if(field==='consent')setConsent(Boolean(value));else setFactorCode(String(value));
     setError('');
-    if(fieldErrors[field]){const input={name,email,password,consent,factorCode,[field]:value} as AuthValues;const {errors}=validateAuthForm(mode??'login',input,backupCode);setFieldErrors(current=>({...current,[field]:errors[field]}));}
+    if(fieldErrors[field]||(field==='password'&&passwordConfirmation)){const input={name,email,password,passwordConfirmation,consent,factorCode,[field]:value} as AuthValues;const {errors}=validateAuthForm(mode??'login',input,backupCode);setFieldErrors(current=>({...current,[field]:errors[field],...(field==='password'&&passwordConfirmation?{passwordConfirmation:errors.passwordConfirmation}:{})}));}
   }
   function showFieldErrors(errors:AuthFieldErrors){
     setFieldErrors(errors);
-    const first=(['name','email','password','factorCode','consent'] as AuthField[]).find(field=>errors[field]);
+    const first=(['name','email','password','passwordConfirmation','factorCode','consent'] as AuthField[]).find(field=>errors[field]);
     if(first)requestAnimationFrame(()=>form.current?.querySelector<HTMLInputElement>(`input[name="${first}"]`)?.focus());
   }
   function requireAccount() { if (ready && canUseAccount) return true; if(user){setEmail(user.email);openAuth("verify");}else openAuth(); return false; }
@@ -127,21 +138,34 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (!authClient) { setError("El acceso estará disponible pronto. Inténtalo más tarde."); return; }
     setBusy(true); setError("");
     try {
-      const { error } = await authClient.signIn.social({ provider: provider === "azure" ? "microsoft" : provider, callbackURL: "/" });
+      const { error } = await authClient.signIn.social({ provider: provider === "azure" ? "microsoft" : provider, callbackURL: "/auth/complete",additionalData:mode==='register'?{adventureOnRegistration}:undefined });
       if (error) setError("No pudimos conectar con este proveedor. Intenta de nuevo o usa tu correo.");
     } catch { setError("No pudimos conectar. Comprueba tu conexión e inténtalo de nuevo."); }
     finally { setBusy(false); }
   }
+  async function completeSignIn(){
+    await session.refetch();
+    const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch('/api/v1/auth-destination',{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+      if(!response.ok)throw new Error('No se pudo consultar el destino de acceso.');
+      const {destination}=await response.json();
+      if(destination!=='/'&&destination!=='/admin')throw new Error('Destino de acceso inválido.');
+      if(destination==='/admin'&&!window.location.pathname.startsWith('/admin'))router.replace('/admin');
+      else if(destination==='/'&&window.location.pathname.startsWith('/admin'))router.replace('/');
+    }catch{router.replace('/auth/complete');}
+    finally{window.clearTimeout(timeout);}
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if(busy||!mode)return;
-    const {values,errors}=validateAuthForm(mode,{name,email,password,consent,factorCode},backupCode);
+    const {values,errors}=validateAuthForm(mode,{name,email,password,passwordConfirmation,consent,factorCode},backupCode);
     if(Object.values(errors).some(Boolean)){setError('Revisa los campos marcados para continuar.');setNotice('');showFieldErrors(errors);return;}
     setFieldErrors({});setEmail(values.email);if(mode==='register')setName(values.name);
     if (!authClient) { setError("El acceso estará disponible pronto. Inténtalo más tarde."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      if(mode==="factor"){const result=backupCode?await authClient.twoFactor.verifyBackupCode({code:values.factorCode}):await authClient.twoFactor.verifyTotp({code:values.factorCode,trustDevice:false});if(result.error){showFieldErrors({factorCode:'El código no es válido. Revísalo e inténtalo de nuevo.'});return;}setFactorCode("");setMode(null);await session.refetch();return;}
+      if(mode==="factor"){const result=backupCode?await authClient.twoFactor.verifyBackupCode({code:values.factorCode}):await authClient.twoFactor.verifyTotp({code:values.factorCode,trustDevice:false});if(result.error){showFieldErrors({factorCode:'El código no es válido. Revísalo e inténtalo de nuevo.'});return;}setFactorCode("");setMode(null);await completeSignIn();return;}
       if(mode==="forgot"){
         const result=await authClient.requestPasswordReset({email:values.email,redirectTo:`${window.location.origin}/?account=reset`});
         if(result.error)throw new Error("No se pudo enviar el correo.");
@@ -158,7 +182,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       }
       await loadAuthOptions();
       const result = mode === "register"
-        ? await authClient.signUp.email({ email:values.email, password:values.password, name:values.name,callbackURL:`${window.location.origin}/?account=verified` })
+        ? await authClient.signUp.email({ email:values.email, password:values.password, name:values.name,callbackURL:`${window.location.origin}/?account=verified`,fetchOptions:{body:{consent:values.consent,adventureOnRegistration}} })
         : await authClient.signIn.email({ email:values.email, password:values.password });
       if (result.error) {
         const code=String(result.error.code??'');
@@ -171,10 +195,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         setError(mode === "login" ? "Revisa tu correo y contraseña." : "No pudimos crear tu cuenta. Revisa los datos.");return;
       }
       if(result.data&&"twoFactorRedirect" in result.data&&result.data.twoFactorRedirect){setPassword("");setMode("factor");return;}
-      setPassword("");
+      setPassword("");setPasswordConfirmation('');
       if(mode==="register"&&!result.data?.token){setMode("verify");setNotice("Te enviamos un enlace para confirmar tu correo. Revisa también spam.");return;}
       if(mode==='register')setVerificationRequired(false);
-      setMode(null);await session.refetch();
+      setMode(null);if(mode==='login')await completeSignIn();else await session.refetch();
     } catch { setError("No pudimos conectar. Comprueba tu conexión e inténtalo de nuevo."); }
     finally { setBusy(false); }
   }
@@ -182,15 +206,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const descriptions={factor:"Introduce el c\u00f3digo de tu autenticador para continuar.",login:"Entra para seguir donde te quedaste.",register:"Crea tu cuenta para conversar y compartir momentos.",forgot:"Te enviaremos un enlace para recuperar tu cuenta.",reset:"Elige una clave de al menos 12 caracteres.",verify:"Abre el enlace que enviamos a tu correo para activar tu cuenta."};
   const labels={factor:"Verificar acceso",login:"Iniciar sesi\u00f3n",register:"Crear mi cuenta",forgot:"Enviar enlace",reset:"Guardar contrase\u00f1a",verify:"Reenviar confirmaci\u00f3n"};
   return <AuthContext.Provider value={{ user, ready, canUseAccount, openAuth, requireAccount, refreshSession: async () => { await session.refetch(); }, signOut: async () => { const result = await authClient.signOut(); if (result?.error) { openAuth("login"); setError("No pudimos cerrar la sesión. Inténtalo de nuevo."); } } }}>
-    {children}
+    {children}{user&&!mode&&<AdultConfirmation key={user.id} userId={user.id} onExit={async()=>{await authClient.signOut();await session.refetch();}}/>}
     {mode && <div className="account-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setMode(null); }}><div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-title" aria-describedby="account-description" className="account-dialog">
       <aside className="account-art"><span className="account-brand"><BrandLogo /></span><div><span>UNA CHISPA LO CAMBIA TODO</span><h2>Tu próxima<br />historia<br /><em>empieza aquí.</em></h2><p>Conoce personas. Comparte momentos.<br />Conecta a tu manera.</p></div></aside>
       <section className="account-panel"><button className="modal-close" aria-label="Cerrar acceso" onClick={() => setMode(null)}><X /></button><span className="eyebrow">HAZ ESPACIO PARA ALGO ESPECIAL</span><h2 id="account-title">{titles[mode]}</h2><p id="account-description">{descriptions[mode]}</p>
+      {mode==='register'&&<AdventureChoices value={adventureOnRegistration} onChange={setAdventureOnRegistration} disabled={busy}/>}
       {(mode === "login" || mode === "register") && <div className="account-providers">{([{ id: "google", label: "Google", mark: "G" }, { id: "facebook", label: "Facebook", mark: "f" }, { id: "apple", label: "Apple", mark: "" }, { id: "azure", label: "Microsoft", mark: "⊞" }] as const).map((provider) => <button disabled={busy || !providers[provider.id]} title={!providers[provider.id] ? "Próximamente" : undefined} key={provider.id} onClick={() => void oauth(provider.id)}><b className={`provider-${provider.id}`} aria-hidden="true">{provider.id === "apple" ? <Apple size={19} /> : provider.mark}</b>Continuar con {provider.label}</button>)}</div>}
       {(mode === "login" || mode === "register") && <div className="account-divider"><span>o con tu correo</span></div>}<form ref={form} noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
       {mode === "register" && <div className="form-field"><label htmlFor={`${formId}-name`} className="auth-field-label">Tu nombre</label><input id={`${formId}-name`} name="name" aria-required="true" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?`${formId}-name-error`:undefined} disabled={busy} autoComplete="name" value={name} onBlur={()=>{setName(normalizePersonName(name));validateField('name');}} onChange={event=>editField('name',event.target.value)} placeholder="¿Cómo te llamas?"/>{fieldErrors.name&&<p id={`${formId}-name-error`} className="auth-field-error">{fieldErrors.name}</p>}</div>}
       {mode !== "reset" && mode !== "factor" && <div className="form-field"><label htmlFor={`${formId}-email`} className="auth-field-label"><Mail size={14}/>Correo electrónico</label><input id={`${formId}-email`} name="email" aria-required="true" aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email?`${formId}-email-error`:undefined} disabled={busy} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onBlur={()=>validateField('email')} onChange={event=>editField('email',event.target.value)} placeholder="tu@correo.com"/>{fieldErrors.email&&<p id={`${formId}-email-error`} className="auth-field-error">{fieldErrors.email}</p>}</div>}
       {(mode === "login" || mode === "register" || mode === "reset") && <AuthPasswordField key={mode} value={password} onChange={value=>editField('password',value)} onBlur={()=>validateField('password')} error={fieldErrors.password} disabled={busy} login={mode==='login'}/>}
+      {mode==='register'&&<AuthPasswordField fieldName="passwordConfirmation" label="Confirmar contraseña" value={passwordConfirmation} onChange={value=>editField('passwordConfirmation',value)} onBlur={()=>validateField('passwordConfirmation')} error={fieldErrors.passwordConfirmation} disabled={busy} login={false}/>}
       {mode === "factor" && <><div className="form-field"><label htmlFor={`${formId}-factor`} className="auth-field-label">{backupCode?'Código de recuperación':'Código del autenticador'}</label><input id={`${formId}-factor`} name="factorCode" aria-required="true" aria-invalid={Boolean(fieldErrors.factorCode)} aria-describedby={fieldErrors.factorCode?`${formId}-factor-error`:undefined} disabled={busy} value={factorCode} inputMode={backupCode?'text':'numeric'} autoComplete="one-time-code" onBlur={()=>validateField('factorCode')} onChange={event=>editField('factorCode',event.target.value)}/>{fieldErrors.factorCode&&<p id={`${formId}-factor-error`} className="auth-field-error">{fieldErrors.factorCode}</p>}</div><button type="button" disabled={busy} className="auth-switch" onClick={()=>{setBackupCode(value=>!value);setFactorCode('');setFieldErrors({});}}>{backupCode?'Usar autenticador':'Usar código de recuperación'}</button></>}
       {mode === "register" && <div className="form-field"><label className="account-consent"><input name="consent" type="checkbox" aria-required="true" aria-invalid={Boolean(fieldErrors.consent)} aria-describedby={fieldErrors.consent?`${formId}-consent-error`:undefined} disabled={busy} checked={consent} onBlur={()=>validateField('consent')} onChange={event=>editField('consent',event.target.checked)}/>Confirmo que tengo 18 años o más.</label>{fieldErrors.consent&&<p id={`${formId}-consent-error`} className="auth-field-error">{fieldErrors.consent}</p>}</div>}
       {mode === "login" && <button type="button" className="auth-switch" onClick={()=>openAuth("forgot")}>¿Olvidaste tu contraseña?</button>}{error && <p className="account-error" role="alert">{error}</p>}{notice && <p role="status" className="account-notice">{notice}</p>}

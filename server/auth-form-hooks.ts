@@ -1,11 +1,12 @@
 import 'server-only';
 import {APIError,createAuthMiddleware} from 'better-auth/api';
 import {loginSchema,registrationCredentialsSchema} from '../shared/auth-validation';
+import {z} from 'zod';
 
 export const authFormValidation=createAuthMiddleware(async ctx=>{
  if(ctx.path!=='/sign-up/email'&&ctx.path!=='/sign-in/email')return;
  const registering=ctx.path==='/sign-up/email';
- const result=(registering?registrationCredentialsSchema:loginSchema).safeParse(ctx.body);
+ const result=(registering?registrationCredentialsSchema.extend({adventureOnRegistration:z.boolean().optional().default(false),consent:z.literal(true,{error:'Confirma que tienes al menos 18 años y aceptas los términos.'})}):loginSchema).safeParse(ctx.body);
  if(!result.success)throw new APIError('BAD_REQUEST',{code:'INVALID_AUTH_INPUT',message:result.error.issues[0]?.message??'Revisa los datos del formulario.'});
  const {email,password}=result.data;
  const record=await ctx.context.internalAdapter.findUserByEmail(email,{includeAccounts:true});

@@ -3,6 +3,8 @@ import sharp from 'sharp';
 import {verifyAccount} from './mail-test-helpers.mjs';
 import {randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
+import {ADULT_POLICY_VERSION} from '../shared/adult-consent.mjs';
+import {removeMedia} from '../shared/media-storage.mjs';
 import nextEnv from '@next/env';
 nextEnv.loadEnvConfig(process.cwd());
 const origin=process.env.APP_URL??'http://localhost:3000';
@@ -25,10 +27,14 @@ function client(){let cookie='';return async(path,{body,method='GET',status=200,
 const a=client(),b=client(),guest=client();
 try{
  const suffix=randomUUID(),password=`Test-${randomUUID()}!`;
+ const authOptions=await guest('/api/v1/auth-options');
+ await guest('/api/auth/sign-up/email',{method:'POST',body:{name:'Sin declaración',email:`missing-consent-${suffix}@example.test`,password},status:400});
  for(const [call,name] of [[a,'Persona A'],[b,'Persona B']]){
-  const result=await call('/api/auth/sign-up/email',{method:'POST',body:{name,email:`${name.endsWith('A')?'a':'b'}-${suffix}@example.test`,password}});users.push(result.user.id);
+  const result=await call('/api/auth/sign-up/email',{method:'POST',body:{name,email:`${name.endsWith('A')?'a':'b'}-${suffix}@example.test`,password,consent:true}});users.push(result.user.id);
   const email=`${name.endsWith('A')?'a':'b'}-${suffix}@example.test`;
-  await verifyAccount(email);await call('/api/auth/sign-in/email',{method:'POST',body:{email,password}});
+  if(authOptions.requireEmailVerification)await verifyAccount(email);await call('/api/auth/sign-in/email',{method:'POST',body:{email,password}});
+  assert.equal((await db.query('SELECT 1 FROM identity_verifications WHERE user_id=$1',[result.user.id])).rowCount,0,'Registration does not require or fabricate identity verification');
+  await call('/api/v1/adult-consent',{method:'POST',body:{adult:true,acceptTerms:true,version:ADULT_POLICY_VERSION}});
   await call('/api/v1/me');
   await call('/api/v1/me',{method:'PUT',body:{name,age:27,location:'CDMX',gender:'Prefiero no decirlo',bio:'Perfil de prueba automatizada',interests:['Arte'],adventureAvailable:true}});
  }
@@ -40,10 +46,17 @@ try{
  const messageId=randomUUID();for(let index=0;index<2;index++)await a(`/api/v1/messages/${users[1]}`,{method:'POST',body:{id:messageId,text:'Hola desde PostgreSQL'}});
  const history=await b(`/api/v1/messages/${users[0]}`);assert.equal(history.filter((row)=>row.id===messageId).length,1);assert.equal(history[0].fromMe,false);
  const form=new FormData();form.set('file',new Blob([await sharp({create:{width:8,height:8,channels:3,background:'#ff1734'}}).png().toBuffer()],{type:'image/png'}),'pixel.png');
+ // Synthetic identity fixture for this local-only test. Real users must complete Didit.
+ const ownerSession=randomUUID(),otherSession=randomUUID();for(const [index,userId] of users.entries())await db.query("INSERT INTO identity_submissions(id,user_id,status,challenge,challenge_expires_at,valid_until) VALUES($1,$2,'approved','QA-TEST',now()+interval '1 day',now()+interval '1 day')",[index===0?ownerSession:otherSession,userId]);await db.query("INSERT INTO identity_verifications(user_id,session_id,workflow_id,environment,status,is_adult,valid_until,launch_url,provider) VALUES($1,$2,$3,'live','approved',true,now()+interval '1 day',NULL,'manual')",[users[0],ownerSession,randomUUID()]);
+ await db.query("INSERT INTO identity_verifications(user_id,session_id,workflow_id,environment,status,is_adult,valid_until,launch_url,provider) VALUES($1,$2,$3,'live','approved',true,now()+interval '1 day',NULL,'manual')",[users[1],otherSession,randomUUID()]);
+ form.set('declaration',JSON.stringify({emails:[],ownerConfirmed:true}));
  const media=await a('/api/v1/media',{method:'POST',body:form,status:201});
  const postId=randomUUID();
  await b('/api/v1/posts',{method:'POST',body:{id:randomUUID(),mediaId:media.id,caption:'No permitido',story:false},status:403});
  await a('/api/v1/posts',{method:'POST',body:{id:postId,mediaId:media.id,caption:'Publicación PostgreSQL',story:false,width:1,height:1},status:201});
+ await guest('/api/v1/media/'+media.id,{status:404});
+ // The dedicated publication workflow test exercises real moderator permissions and UI.
+ await db.query("UPDATE media_assets SET review_state='approved',review_session_id=$2,approved_participants_revision=participants_revision,reviewed_at=now() WHERE id=$1",[media.id,ownerSession]);
  const page=await guest('/api/v1/feed');assert(page.items.some((item)=>item.post.id===postId));
  await guest('/api/v1/media/'+media.id);
  for(let index=0;index<2;index++)await b(`/api/v1/posts/${postId}`,{method:'PATCH',body:{type:'like',value:true}});
@@ -61,7 +74,7 @@ try{
 }finally{
  // Delete only the accounts created by this run and their test files.
  const files=users.length?(await db.query('SELECT object_key FROM media_assets WHERE owner_id=ANY($1::text[])',[users])).rows:[];
- if(users.length){await db.query('DELETE FROM reports WHERE reporter_id=ANY($1::text[])',[users]);await db.query('DELETE FROM reviews WHERE invitation_id IN(SELECT id FROM review_invitations WHERE owner_id=ANY($1::text[]) OR recipient_id=ANY($1::text[]))',[users]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[users]);}
- const {unlink}=await import('node:fs/promises');const path=await import('node:path');for(const file of files)await unlink(path.resolve(process.env.MEDIA_ROOT??'.data/media',file.object_key)).catch(()=>{});
+ if(users.length){await db.query('DELETE FROM audit_events WHERE actor_id=ANY($1::text[])',[users]);await db.query('DELETE FROM reports WHERE reporter_id=ANY($1::text[])',[users]);await db.query('DELETE FROM reviews WHERE invitation_id IN(SELECT id FROM review_invitations WHERE owner_id=ANY($1::text[]) OR recipient_id=ANY($1::text[]))',[users]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[users]);}
+ for(const file of files){await removeMedia(file.object_key);await removeMedia(file.object_key+'.preview');await removeMedia(file.object_key+'.loop');}
  await db.end();
 }

@@ -11,12 +11,12 @@ export async function messages(request: Request,target: string,action?:string) {
  if((await db.query('SELECT 1 FROM user_blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1)',[user.id,target])).rowCount)throw new HttpError(403,'Conversación no disponible.');
  let conversation=(await db.query('SELECT id FROM conversations WHERE user_low=LEAST($1::text,$2::text) AND user_high=GREATEST($1::text,$2::text)',pair)).rows[0];
  if(request.method==='POST'&&!conversation&&!action) {
-  const profile=await db.query('SELECT 1 FROM profiles WHERE user_id=$1 AND published AND adventure_available',[target]);
+  const profile=await db.query('SELECT 1 FROM profiles WHERE user_id=$1 AND adventure_is_available(user_id)',[target]);
   if(!profile.rowCount)throw new HttpError(403,'Necesitas un match para conversar.');
   conversation=(await db.query("INSERT INTO conversations(id,user_low,user_high,kind) VALUES($1,LEAST($2::text,$3::text),GREATEST($2::text,$3::text),'direct') ON CONFLICT(user_low,user_high) DO UPDATE SET user_low=EXCLUDED.user_low RETURNING id",[crypto.randomUUID(),...pair])).rows[0];
  }
  if(!conversation){
-  const targetProfile=await db.query('SELECT 1 FROM profiles WHERE user_id=$1 AND published AND adventure_available',[target]);
+  const targetProfile=await db.query('SELECT 1 FROM profiles WHERE user_id=$1 AND adventure_is_available(user_id)',[target]);
   if(request.method==='GET'&&targetProfile.rowCount)return json([]);
   throw new HttpError(404,'Conversación no disponible.');
  }

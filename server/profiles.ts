@@ -7,18 +7,18 @@ import {normalizePersonName} from "../shared/person-name.mjs";
 export const profileSchema = z.object({
  name: z.string().transform(normalizePersonName).pipe(z.string().min(1).max(80)), age: z.number().int().min(18).max(99),
  location: z.string().trim().max(100), gender: z.string().max(40), bio: z.string().max(500),
- interests: z.array(z.string().trim().min(1).max(40)).max(20), adventureAvailable: z.boolean(),
+ interests: z.array(z.string().trim().min(1).max(40)).max(20), adventureAvailable: z.boolean().optional(),
 });
 export const preferenceSchema = z.object({ minAge: z.number().int().min(18).max(99), maxAge: z.number().int().min(18).max(99), gender: z.string().max(40), location: z.string().max(100) }).refine((value)=>value.minAge<=value.maxAge);
 export const publicProfileSql = `SELECT p.user_id AS id,p.name,COALESCE(EXTRACT(YEAR FROM age(p.birth_date))::int,18) AS age,
- p.location,p.gender,p.bio,p.interests,p.synthetic AS "isTest",p.adventure_available AS "adventureAvailable",
- CASE WHEN p.avatar_id IS NOT NULL THEN '/api/v1/media/'||p.avatar_id||'?variant=thumbnail' ELSE '' END AS image,
- CASE WHEN EXISTS(SELECT 1 FROM media_assets av WHERE av.id=p.avatar_id AND av.loop_key IS NOT NULL) THEN '/api/v1/media/'||p.avatar_id||'?variant=loop' END AS "avatarVideo",
- p.card_photo_id IS NOT NULL AS "hasDiscoveryPhoto",
- CASE WHEN p.card_photo_id IS NOT NULL THEN '/api/v1/media/'||p.card_photo_id WHEN p.avatar_id IS NOT NULL THEN '/api/v1/media/'||p.avatar_id||CASE WHEN EXISTS(SELECT 1 FROM media_assets av WHERE av.id=p.avatar_id AND av.mime LIKE 'video/%') THEN '?variant=thumbnail' ELSE '' END END AS "discoveryImage",
+ p.location,p.gender,p.bio,p.interests,p.synthetic AS "isTest",adventure_is_available(p.user_id) AS "adventureAvailable",
+ CASE WHEN media_is_public(p.avatar_id) THEN '/api/v1/media/'||p.avatar_id||'?variant=thumbnail' ELSE '' END AS image,
+ CASE WHEN EXISTS(SELECT 1 FROM media_assets av WHERE av.id=p.avatar_id AND av.loop_key IS NOT NULL AND media_is_public(av.id)) THEN '/api/v1/media/'||p.avatar_id||'?variant=loop' END AS "avatarVideo",
+ media_is_public(p.card_photo_id) AS "hasDiscoveryPhoto",
+ CASE WHEN media_is_public(p.card_photo_id) THEN '/api/v1/media/'||p.card_photo_id WHEN media_is_public(p.avatar_id) THEN '/api/v1/media/'||p.avatar_id||CASE WHEN EXISTS(SELECT 1 FROM media_assets av WHERE av.id=p.avatar_id AND av.mime LIKE 'video/%') THEN '?variant=thumbnail' ELSE '' END END AS "discoveryImage",
  false AS online,false AS reciprocal,NULL::double precision AS distance FROM profiles p`;
 export async function ensureProfile(id: string, name: string) {
- await database().query("INSERT INTO profiles(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING",[id,name]);
+ await database().query('INSERT INTO profiles(user_id,name,adventure_available,published) SELECT $1,$2,"adventureOnRegistration","adventureOnRegistration" FROM "user" WHERE id=$1 ON CONFLICT DO NOTHING',[id,name]);
  await database().query("INSERT INTO preferences(user_id) VALUES($1) ON CONFLICT DO NOTHING",[id]);
 }
 export async function profiles(request: Request, action: string, target?: string) {
@@ -46,7 +46,7 @@ export async function profiles(request: Request, action: string, target?: string
   await db.query('UPDATE preferences SET min_age=$2,max_age=$3,gender=$4,location=$5 WHERE user_id=$1',[account.id,value.minAge,value.maxAge,value.gender,value.location]);return json({ok:true});
  }
  const value=await body(request,profileSchema);
- await db.query(`UPDATE profiles SET name=$2,birth_date=COALESCE(birth_date,(CURRENT_DATE-make_interval(years=>$3))::date),location=$4,gender=$5,bio=$6,interests=$7,adventure_available=$8,published=true,updated_at=now() WHERE user_id=$1`,[account.id,value.name,value.age,value.location,value.gender,value.bio,value.interests,value.adventureAvailable]);
+ await db.query(`UPDATE profiles SET name=$2,birth_date=COALESCE(birth_date,(CURRENT_DATE-make_interval(years=>$3))::date),location=$4,gender=$5,bio=$6,interests=$7,adventure_available=COALESCE($8,adventure_available),published=true,updated_at=now() WHERE user_id=$1`,[account.id,value.name,value.age,value.location,value.gender,value.bio,value.interests,value.adventureAvailable??null]);
  return json({ok:true});
 }
 export async function interest(request: Request) {

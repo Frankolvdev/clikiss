@@ -32,7 +32,8 @@ async function removeBatch(client,batch){
    await client.query('UPDATE profiles SET avatar_id=NULL,cover_id=NULL,card_photo_id=NULL WHERE user_id=ANY($1::text[])',[ids]);
    await client.query('DELETE FROM posts WHERE author_id=ANY($1::text[])',[ids]);
    await client.query('DELETE FROM "user" WHERE id=ANY($1::text[]) AND id IN(SELECT user_id FROM test_accounts WHERE batch_id=$2)',[ids,batch.id]);
-  }else await client.query("UPDATE test_batches SET status='deleted',updated_at=now() WHERE id=$1",[batch.id]);
+   await client.query("UPDATE test_batches SET updated_at=now(),error_code=NULL,status=CASE WHEN EXISTS(SELECT 1 FROM test_accounts WHERE batch_id=$1) THEN 'deleting' ELSE 'deleted' END WHERE id=$1",[batch.id]);
+  }else await client.query("UPDATE test_batches SET status='deleted',error_code=NULL,updated_at=now() WHERE id=$1",[batch.id]);
   await client.query('COMMIT');return true;
  }catch(error){await client.query('ROLLBACK');throw error;}
 }
@@ -62,6 +63,7 @@ async function createOne(client,batch,catalog){
    const story=index%3===0,time=new Date(Date.now()-(story?index%6*3600000:index%21*86400000));
    await client.query("INSERT INTO posts(id,author_id,media_id,caption,story,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $5 THEN $6::timestamptz+interval '24 hours' ELSE NULL END)",[randomUUID(),id,mediaId,`${spec.caption} Contenido sintético de prueba.`,story,time]);
   }
+  await client.query('SELECT approve_seed_fixtures($1,$2::uuid[])',[id,[mediaId]]);
   await client.query("UPDATE test_batches SET created=created+1,status=CASE WHEN created+1=requested THEN 'ready' ELSE 'running' END,error_code=NULL,updated_at=now() WHERE id=$1",[batch.id]);
   await client.query('COMMIT');return true;
  }catch(error){await client.query('ROLLBACK');await client.query('INSERT INTO media_deletions(object_key) VALUES($1),($2) ON CONFLICT DO NOTHING',[mediaId,`${mediaId}.preview`]);throw error;}

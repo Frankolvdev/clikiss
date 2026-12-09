@@ -2,7 +2,7 @@ import {Pool} from 'pg';
 import nextEnv from '@next/env';
 nextEnv.loadEnvConfig(process.cwd(),true);
 const [email,role='admin']=process.argv.slice(2);
-if(!email||!['admin','moderator','support','none'].includes(role))throw new Error('Uso: npm run staff:grant -- correo rol');
+if(!email||!['superadmin','admin','moderator','support','none'].includes(role))throw new Error('Uso: npm run staff:grant -- correo rol');
 const db=new Pool({connectionString:process.env.DATABASE_URL});
 const client=await db.connect();
 try{

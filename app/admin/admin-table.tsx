@@ -1,0 +1,11 @@
+'use client';
+import {useMemo,useState,type ReactNode} from 'react';
+import {ArrowDownUp,Search} from 'lucide-react';
+export type AdminColumn<T>={id:string;title:string;render:(row:T)=>ReactNode;value?:(row:T)=>string|number};
+export default function AdminTable<T>({rows,columns,rowKey,label,searchable=true}:{rows:T[];columns:AdminColumn<T>[];rowKey:(row:T)=>string;label:string;searchable?:boolean}){
+ const [query,setQuery]=useState(''),[sort,setSort]=useState<{id:string;desc:boolean}|null>(null);
+ const shown=useMemo(()=>{const search=query.toLocaleLowerCase('es'),result=rows.filter(row=>!search||columns.some(column=>column.value&&String(column.value(row)).toLocaleLowerCase('es').includes(search))),column=columns.find(column=>column.id===sort?.id);
+  if(column?.value)result.sort((a,b)=>{const x=column.value!(a),y=column.value!(b),order=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'es',{numeric:true});return sort?.desc?-order:order;});return result;
+ },[rows,columns,query,sort]);
+ return <section className="admin-table-panel" aria-label={label}><div className="admin-table-toolbar"><span>{shown.length} registros en esta página</span>{searchable&&<label><Search size={16}/><input aria-label={`Filtrar ${label} en esta página`} placeholder="Filtrar esta página…" value={query} onChange={event=>setQuery(event.target.value)}/></label>}</div><p className="admin-table-hint">Desliza la tabla para ver todas las columnas y acciones.</p><div className="admin-table-scroll" tabIndex={0} role="region" aria-label={`Tabla de ${label}`}><table className="admin-data-table"><caption className="admin-visually-hidden">{label}. La ordenación y el filtro se aplican a la página actual.</caption><thead><tr>{columns.map(column=><th key={column.id} scope="col" aria-sort={sort?.id===column.id?(sort.desc?'descending':'ascending'):undefined}>{column.value?<button type="button" onClick={()=>setSort(old=>({id:column.id,desc:old?.id===column.id?!old.desc:false}))}>{column.title}<ArrowDownUp size={13}/></button>:column.title}</th>)}</tr></thead><tbody>{shown.map(row=><tr key={rowKey(row)}>{columns.map(column=><td key={column.id}>{column.render(row)}</td>)}</tr>)}{!shown.length&&<tr><td colSpan={columns.length}><div className="admin-empty">No hay registros para estos filtros.</div></td></tr>}</tbody></table></div></section>;
+}
