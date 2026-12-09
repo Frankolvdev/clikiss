@@ -8,7 +8,8 @@ import type {AccountNotice} from './use-account-notifications';
 import type {Profile} from "./data";
 
 type Alert = {targetId:string; unread:number; preview:string|null};
-export default function NotificationCenter({items, contacts, onOpen, onClose, onNotice,systemItems=[],systemUnread=0,systemError='',onReadSystem,onOpenSystem}:{
+export default function NotificationCenter({items, contacts, onOpen, onClose, onNotice,systemItems=[],systemUnread=0,systemError='',onReadSystem,onOpenSystem,connectionStatus='connected'}:{
+ connectionStatus?:'connecting'|'connected'|'offline';
  systemItems?:AccountNotice[];systemUnread?:number;systemError?:string;onReadSystem?:(id?:string)=>Promise<void>;onOpenSystem?:()=>void;
  items:Alert[]; contacts:Profile[]; onOpen:(id:string)=>void; onClose:()=>void; onNotice:(text:string)=>void;
 }) {
@@ -47,6 +48,7 @@ export default function NotificationCenter({items, contacts, onOpen, onClose, on
    <div className="notification-intro"><p>{unread?<>Tienes <strong>{unread} {unread===1?"aviso nuevo":"avisos nuevos"}</strong> por descubrir.</>:"Mensajes y avisos de tu cuenta, en un solo lugar."}</p><span className={unread?"has-new":""}>{unread?"NUEVO":"AL DÍA"}</span></div>
    <div className="notification-filters" role="group" aria-label="Filtrar notificaciones"><button type="button" aria-pressed={filter==="all"} onClick={()=>setFilter("all")}>Todas</button><button type="button" aria-pressed={filter==="unread"} onClick={()=>setFilter("unread")}>Sin leer{unread>0&&<span>{unread>99?"99+":unread}</span>}</button></div>
    <div className="notification-list">
+    {connectionStatus!=='connected'&&<p className="notification-system-error" role="status">{connectionStatus==='connecting'?'Conectando tus avisos…':'Reconectando tus avisos. Se actualizarán al recuperar la conexión.'}</p>}
     {systemError&&<p role="alert" className="notification-system-error">{systemError}</p>}
     {visibleSystem.length>0&&<><div className="notification-list-label">AVISOS DE TU CUENTA<span>{visibleSystem.length}</span></div>{systemUnread>0&&<button type="button" className="notification-read-all" disabled={reading} onClick={()=>void openSystem()}>Marcar avisos del sistema como leídos</button>}{visibleSystem.map(item=><button type="button" key={item.id} disabled={reading} className={`notification-row notification-system-row ${!item.read_at?'is-unread':''}`} onClick={()=>void openSystem(item.id)}><span className="notification-avatar"><span className="notification-avatar-fallback"><Bell size={20}/></span></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.body}</span><small>{new Date(item.created_at).toLocaleString('es-MX')} · Ver en Mi perfil</small></span><span className="notification-row-end">{!item.read_at&&<i aria-label="Aviso sin leer"/>}<ArrowUpRight size={16}/></span></button>)}</>}
 

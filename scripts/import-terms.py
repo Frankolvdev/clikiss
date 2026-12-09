@@ -8,6 +8,9 @@ import zipfile
 
 source = Path(sys.argv[1])
 root = Path(__file__).resolve().parent.parent
+current = root / "app" / "terms-and-conditions" / "document.json"
+if current.exists() and json.loads(current.read_text(encoding="utf-8")).get("version") and "--replace-current" not in sys.argv:
+    raise SystemExit("Los Términos actuales ya están versionados. Conserva el archivo histórico; usa --replace-current solo para una sustitución expresamente autorizada y actualiza las versiones legales.")
 namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 with zipfile.ZipFile(source) as archive:
     document = ET.fromstring(archive.read("word/document.xml"))

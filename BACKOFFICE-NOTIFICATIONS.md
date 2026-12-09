@@ -44,6 +44,12 @@ Antes de entregar una señal se comprueba la sesión, su vigencia, suspensión y
 
 El chat ya usa ese mismo WebSocket para mensajes, escritura y lecturas. Sus envíos y los cambios de lectura se guardan mediante HTTP; luego se notifica el cambio. El latido ping/pong del servidor, cada 20 segundos, solo verifica la conexión y la sesión: no consulta las bandejas por navegador. Los reintentos de conexión usan espera creciente, hasta 30 segundos. Los intervalos de otras funciones, como verificar el estado de un formulario de identidad o del feed, son independientes de estas campanas.
 
+Las campanas muestran cuándo están conectando o reconectando; la solicitud del ticket tiene un límite de ocho segundos. El formulario de identidad y la cola de solicitudes también reciben las señales de cambios para actualizar sus estados, conservando los campos y evidencias de los borradores en curso.
+
+### Proxy de Clouding
+
+Si Docker publica `3000 → 5000` y `3001 → 5001`, Nginx debe enviar `/` al puerto 5000 y **`/realtime` al puerto 5001**, con `proxy_http_version 1.1`, cabeceras `Upgrade` y `Connection "upgrade"` y conservación del origen. Un bloque `/socket.io/` no cubre `/realtime`. Antes de recargar, comprueba con `nginx -t`. Una petición HTTP ordinaria a `/realtime` puede devolver 404 vacío desde el servicio; una conexión WebSocket con ticket inválido debe devolver 401. Una página HTML 404 de Next.js indica que la ruta está llegando al frontend.
+
 ## Despliegue y pruebas
 
 ### Nombre de la plataforma en correos

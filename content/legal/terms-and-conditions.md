@@ -2,13 +2,13 @@ CLIKISS
 
 # TÉRMINOS Y CONDICIONES DE USO
 
-Última actualización: 23 de noviembre de 2026
+Última actualización: 9 de diciembre de 2026
 
 URL pública de estos Términos y Condiciones: https://clikiss.com/terms-and-conditions
 
 Clikiss (https://clikiss.com) es una plataforma digital operada por RIANDAMD, Sociedad por Acciones Simplificada de Capital Variable (S.A.S. de C.V.), con domicilio en Calzada del Hueso 722, colonia Los Sauces, Coyoacán, Ciudad de México, C. P. 04940, México.
 
-Para consultas y reclamaciones relacionadas con estos Términos y Condiciones, los usuarios podrán utilizar los canales oficiales de atención disponibles en https://clikiss.com.
+Contacto para consultas legales, privacidad, denuncias y solicitudes de retirada: clikiss.contact@gmail.com. Este canal también está disponible para personas sin cuenta.
 
 ## 1. Objeto de la plataforma
 
@@ -22,13 +22,15 @@ Clikiss no constituye una agencia de acompañantes, un servicio de intermediaci�
 
 ## 2. Aceptación de los Términos
 
-Al crear una cuenta, el usuario declara haber leído y aceptado estos Términos y Condiciones.
+El registro por correo incluye una declaración de mayoría de edad. Al acceder por primera vez con una sesión autenticada se solicita confirmar expresamente los 18 años cumplidos y aceptar los Términos vigentes, con acceso al Aviso de Privacidad. Crear una cuenta o confirmar un correo no equivale a verificar la identidad mediante documentos.
 
 La aceptación será recabada expresamente mediante los mecanismos electrónicos disponibles.
 
-Clikiss podrá conservar registros razonablemente necesarios para acreditar la aceptación, incluyendo la fecha y la versión de los Términos.
+Clikiss conserva la fecha y versión de los Términos aceptados mediante la confirmación de cuenta, así como el registro de la declaración de edad. Una actualización relevante puede requerir una nueva aceptación; no se registrará retroactivamente una aceptación que la persona no haya realizado.
 
 Los usuarios deberán cumplir también las reglas específicas que sean comunicadas al utilizar determinadas funcionalidades.
+
+Forman parte de las reglas de uso el Aviso de Privacidad, la Política de Verificación de Identidad y Mayoría de Edad, la Política de Contenido y Moderación y la Política de Cookies y Almacenamiento, disponibles respectivamente en https://clikiss.com/privacy-policy, https://clikiss.com/verification-policy, https://clikiss.com/content-policy y https://clikiss.com/cookies-policy. Las autorizaciones para documentos de identidad, cámara, micrófono, ubicación y participación en archivos se recaban en sus funciones específicas; aceptar estos Términos no autoriza usos ajenos a sus finalidades.
 
 ## 3. Requisitos de edad
 
@@ -40,7 +42,7 @@ Queda prohibida la utilización de Clikiss por menores de edad.
 
 El acceso a contenido sexualmente explícito requerirá una verificación efectiva de mayoría de edad, conforme a los procedimientos y requisitos legales aplicables.
 
-Los creadores de contenido adulto deberán acreditar su identidad y mayoría de edad antes de obtener autorización para publicar.
+Las cuentas ordinarias deben acreditar identidad y mayoría de edad mediante revisión humana antes de publicar imágenes, videos, historias, fotos de perfil o portada, comentarios y reseñas, o estar disponibles en Aventura. La declaración de 18 años al registrarse y la confirmación del correo no sustituyen esa revisión.
 
 Clikiss podrá restringir cuentas, solicitar verificaciones adicionales y limitar el acceso desde jurisdicciones donde no pueda garantizarse el cumplimiento de los requisitos correspondientes.
 
@@ -54,11 +56,17 @@ Los titulares deberán comunicar los accesos no autorizados de los que tengan co
 
 Clikiss podrá adoptar medidas proporcionadas de protección cuando detecte actividades sospechosas.
 
+La verificación de correo puede exigirse o no según la configuración aplicable al registrarse. Las cuentas creadas cuando no se exigía mantienen ese régimen aunque la configuración cambie para registros posteriores. Esto no elimina los requisitos independientes de identidad, mayoría de edad, moderación o acceso administrativo.
+
+La contraseña se almacena mediante una función de derivación, no como texto legible. El usuario debe proteger su contraseña, dispositivos y códigos de autenticación. El personal autorizado puede gestionar cuentas dentro de sus permisos; no debe solicitar la contraseña por correo ni para revisar una identificación.
+
 ## 5. Naturaleza de las relaciones entre usuarios
 
 Clikiss proporciona herramientas tecnológicas que permiten a personas adultas conocerse, conversar e interactuar voluntariamente.
 
 Las decisiones de establecer amistades, relaciones sentimentales, vínculos personales o encuentros fuera de la plataforma corresponden exclusivamente a las personas involucradas.
+
+Conexiones permite establecer vínculos mediante las herramientas de la plataforma. Aventura es una preferencia voluntaria para aparecer en esa modalidad y recibir nuevos mensajes directos sin esperar un match. Si se elige al registrarse o antes de verificarse, queda pendiente y solo se activa al aprobarse una identidad vigente. Si no se elige, permanece desactivada hasta que la persona la solicite desde Mi perfil. Puede desactivarse; una verificación vencida, retirada o revocada también impide la disponibilidad. Esto no elimina por sí solo conversaciones ya existentes ni constituye consentimiento para encuentros, actos sexuales o usos de la imagen.
 
 Clikiss no organiza encuentros presenciales, no determina sus condiciones, no participa en ellos y no garantiza la identidad, intenciones, seguridad o comportamiento de sus participantes más allá de las verificaciones expresamente realizadas.
 
@@ -118,9 +126,9 @@ No podrán mostrarse desnudos sexualmente explícitos, actos sexuales ni materia
 
 ### 8.2. Contenido restringido
 
-El contenido sexualmente explícito legalmente permitido podrá ofrecerse exclusivamente en áreas restringidas de la plataforma.
+El contenido sexualmente explícito no está autorizado en las funciones públicas actuales. Las menciones de futuras áreas restringidas no significan que estén habilitadas ni que el registro básico sea un control efectivo de acceso a ese contenido.
 
-El acceso estará limitado a usuarios adultos cuya edad haya sido verificada.
+Una eventual habilitación de áreas restringidas requerirá controles efectivos de acceso por edad, información específica y actualización de las reglas aplicables antes de ofrecerlas. Mientras no existan esos controles y autorización expresa de la plataforma, dicho contenido no debe subirse ni publicarse.
 
 El contenido deberá cumplir los requisitos de titularidad, consentimiento, revisión y autorización correspondientes.
 
@@ -128,15 +136,21 @@ La aprobación para acceder a contenido restringido no concede autorización par
 
 ## 9. Verificación de creadores y participantes
 
-Los creadores que publiquen contenido sexualmente explícito deberán completar los procedimientos de verificación establecidos por Clikiss.
+La verificación ordinaria consiste en datos legales y del documento, fotografías del frente y reverso cuando corresponda, y un video del rostro de aproximadamente 10 segundos con indicaciones para mirar al frente, girar a la derecha e izquierda y volver al centro. Un equipo autorizado compara las evidencias, comprueba los 18 años cumplidos y la vigencia y puede aprobar, pedir correcciones o rechazar. No se utiliza actualmente un proveedor externo para decidir automáticamente la identidad ni se ofrece una prueba de vida certificada.
 
 Cuando participen personas reales adicionales, deberán existir pruebas suficientes de que todas son mayores de edad y otorgaron los consentimientos válidos exigibles para su participación y para los usos autorizados del contenido.
+
+El autor debe declarar todas las personas identificables que aparecen, mediante los correos de sus cuentas. Cada una completa su verificación y acepta su participación en cada archivo desde su propia cuenta. La declaración del autor no sustituye la aceptación individual. La revisión considera el archivo íntegro, no solo una miniatura o un rostro visible. Si una persona no puede identificarse o no existe evidencia suficiente de su consentimiento, el contenido puede permanecer privado o ser rechazado.
 
 Clikiss podrá exigir documentación, autorizaciones y verificaciones adicionales.
 
 La plataforma podrá rechazar o retirar material cuando existan dudas fundadas sobre su procedencia, autenticidad, consentimiento o legalidad.
 
 Los datos de verificación deberán manejarse con controles de seguridad y protección de datos adecuados.
+
+Las evidencias se mantienen privadas y cifradas, con acceso del equipo autorizado y registro de consultas y decisiones. Pueden solicitarse únicamente determinadas partes, como el reverso, conservando las demás evidencias dentro de su plazo de conservación. La autorización ordinaria tiene una vigencia máxima de un año desde la revisión, limitada por el vencimiento del documento; su aprobación no garantiza todas las declaraciones o conductas de la persona.
+
+Las cuentas de operación técnica pueden tener exenciones administrativas de acceso y los perfiles sintéticos de prueba pueden usar estados de prueba. Esos estados no constituyen una verificación humana de una persona real ni eliminan las prohibiciones sobre menores, suplantación, falta de consentimiento o contenido ilícito. La moderación del contenido y los requisitos de otras personas participantes siguen siendo independientes.
 
 ## 10. Contenido estrictamente prohibido
 
@@ -188,13 +202,17 @@ La publicación en Clikiss no transfiere automáticamente la propiedad intelectu
 
 ## 13. Moderación de contenido
 
-Clikiss podrá establecer controles automatizados y procedimientos de revisión humana para prevenir la difusión de contenido prohibido.
+Clikiss utiliza controles técnicos y revisión humana previa del contenido sujeto a publicación. Los archivos y textos de cuentas ordinarias no se incorporan al espacio público hasta cumplir la verificación, las declaraciones y consentimientos de participantes y la aprobación correspondiente. Los archivos pendientes o rechazados pueden mostrarse únicamente a su autor en el área privada de gestión, con su estado; las personas participantes autorizadas pueden acceder a la vista privada necesaria para decidir su consentimiento.
 
 Las publicaciones sujetas a revisión previa, conforme a los requisitos aplicables, no serán visibles hasta obtener la autorización correspondiente.
 
 La plataforma podrá retirar contenido, limitar su distribución, suspender funcionalidades o cancelar cuentas ante incumplimientos de sus reglas.
 
 Las decisiones deberán atender a criterios razonables de gravedad, riesgo y proporcionalidad.
+
+El equipo puede aprobar, pedir correcciones, rechazar o rechazar y eliminar el contenido. Se comunica el resultado y el motivo mediante los avisos de la cuenta y, cuando procede y está disponible, el correo de la cuenta. Una entrega de correo puede retrasarse o fallar sin invalidar la decisión; el estado de la cuenta es el canal de consulta del resultado. No se garantiza una revisión o entrega instantánea.
+
+El vencimiento, retirada o revocación de una identidad o de un consentimiento puede ocultar contenido previamente aprobado. Cambiar las personas declaradas invalida la autorización anterior y puede exigir una revisión y consentimientos nuevos. La eliminación física de archivos se procesa conforme a la política de conservación y al Aviso de Privacidad; retirar de la vista pública no significa borrar inmediatamente todas las copias técnicas.
 
 ## 14. Denuncias y solicitudes de retirada
 
@@ -208,6 +226,8 @@ Clikiss adoptará medidas inmediatas cuando corresponda retirar contenido ilíci
 
 Cuando proceda, se establecerán mecanismos de revisión y apelación.
 
+Los reportes disponibles dentro de la app pueden requerir sesión. Cualquier persona, aunque no tenga cuenta, puede escribir a clikiss.contact@gmail.com indicando el enlace o perfil afectado, la conducta denunciada y un medio de respuesta. No debe adjuntar material ilícito ni documentos de identidad completos por correo. Las solicitudes de revisión de una decisión pueden enviarse al mismo canal con su referencia y la explicación correspondiente. Si existe peligro inmediato debe acudirse también a los servicios de emergencia o autoridades competentes.
+
 ## 15. Mensajería privada
 
 La mensajería permite la comunicación entre usuarios, pero no podrá utilizarse para amenazas, extorsión, acoso, fraude, explotación o actividades ilícitas.
@@ -220,9 +240,13 @@ Sin embargo, la plataforma podrá actuar ante denuncias o hechos que requieran m
 
 El tratamiento y acceso a comunicaciones privadas se regirá por la legislación correspondiente y por el Aviso de Privacidad aplicable.
 
+El historial de mensajería se almacena para prestar y sincronizar el servicio; no se ofrece cifrado de extremo a extremo de los mensajes de texto. Las videollamadas requieren los permisos del navegador y una conversación autorizada, y dependen de la capacidad y conectividad disponibles. El servicio actual no implementa grabación de su contenido por Clikiss. Esto no impide que un interlocutor use herramientas externas; toda captación o difusión deberá respetar el consentimiento y la ley. La red puede usar conexión directa o retransmisión, con el tratamiento de datos técnicos descrito en el Aviso de Privacidad.
+
 ## 16. Servicios digitales y monetización
 
 Clikiss podrá ofrecer suscripciones, publicaciones exclusivas, acceso a contenido digital y otras funcionalidades monetizadas legalmente permitidas.
+
+Estas posibilidades no constituyen una oferta de cobro activa en las funciones actuales ni autorizan pagos por encuentros. Solo se podrá contratar un servicio cuando exista un flujo habilitado que informe sus condiciones y recabe la autorización correspondiente.
 
 Los creadores deberán cumplir los requisitos de verificación, titularidad y autorización de pagos.
 
@@ -257,6 +281,8 @@ Clikiss tratará los datos personales conforme a su Aviso de Privacidad y a la l
 La información de identificación, los documentos de verificación, los datos de pago y otros datos sensibles estarán sujetos a medidas de protección adecuadas.
 
 Los usuarios podrán ejercer los derechos legalmente reconocidos mediante los canales habilitados.
+
+El Aviso de Privacidad publicado en https://clikiss.com/privacy-policy identifica al responsable, los datos tratados, las finalidades, los plazos aplicables a evidencias, los proveedores y los medios para ejercer derechos o revocar consentimientos. El contacto es clikiss.contact@gmail.com. Los documentos y el video del rostro no son publicaciones de perfil y no se autorizan para publicidad, entrenamiento de modelos o verificación externa por el hecho de enviarlos a revisión.
 
 ## 20. Seguridad y uso adecuado
 
@@ -314,6 +340,8 @@ Las modificaciones relevantes se comunicarán conforme a las obligaciones aplica
 
 Cuando sea necesario, se solicitará nuevamente la aceptación expresa del usuario.
 
+La versión anterior de estos Términos se conserva para referencia en https://clikiss.com/terms-and-conditions/versions/2026-11-23. Los cambios no convierten por sí solos una aceptación anterior en aceptación de una versión nueva ni amplían retroactivamente una autorización sobre evidencias o contenido.
+
 La plataforma procurará mantener un funcionamiento adecuado, sin garantizar disponibilidad ininterrumpida.
 
 ## 25. Legislación aplicable y solución de controversias
@@ -324,14 +352,14 @@ Los usuarios conservarán los derechos de acceso a autoridades y mecanismos de r
 
 ## 26. Contacto
 
-Las comunicaciones legales, reclamaciones y solicitudes relacionadas con estos Términos deberán presentarse mediante los canales oficiales de atención de Clikiss disponibles en https://clikiss.com.
+Las comunicaciones legales, solicitudes de privacidad, denuncias, retiradas y reclamaciones se reciben en clikiss.contact@gmail.com, incluso sin cuenta. El responsable es RIANDAMD, Sociedad por Acciones Simplificada de Capital Variable (S.A.S. de C.V.), con domicilio en Calzada del Hueso 722, colonia Los Sauces, Coyoacán, Ciudad de México, C. P. 04940, México. Para tramitar una petición puede solicitarse información proporcional que acredite su titularidad o representación; no se debe enviar información sensible innecesaria.
 
 ## 27. Vigencia
 
-Los presentes Términos y Condiciones entran en vigor el 23 de noviembre de 2026.
+Esta versión actualizada se publica el 9 de diciembre de 2026. Su aplicación a cada cuenta estará sujeta a la aceptación y a las reglas imperativas correspondientes, sin perjuicio de la vigencia histórica de la versión anterior.
 
 Su aplicación a cada usuario estará sujeta a la aceptación correspondiente y a las modificaciones comunicadas conforme a la legislación aplicable.
 
 CLIKISS — Términos y Condiciones de Uso
 
-Versión 1.0  |  23 de noviembre de 2026
+Versión 2.0  |  9 de diciembre de 2026

@@ -6,7 +6,7 @@ import type {ChatEvent} from '../use-realtime';
 import './notifications.css';
 type Item={id:string;kind:string;title:string;body:string;section:string;actor_name:string|null;created_at:string;read_at:string|null};
 type Inbox={items:Item[];unread:number;watermark:string|null;next:string|null};
-export default function BackofficeNotifications({onNavigate}:{onNavigate:(section:string)=>void}){
+export default function BackofficeNotifications({onNavigate,connectionStatus='connected'}:{onNavigate:(section:string)=>void;connectionStatus?:'connecting'|'connected'|'offline'}){
  const [inbox,setInbox]=useState<Inbox>({items:[],unread:0,watermark:null,next:null}),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const details=useRef<HTMLDetailsElement>(null),request=useRef<AbortController|null>(null);
  const pending=useRef(false),queued=useRef(false),eventTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -39,6 +39,7 @@ export default function BackofficeNotifications({onNavigate}:{onNavigate:(sectio
   <section className="backoffice-inbox" aria-label="Notificaciones del equipo" aria-busy={busy}>
    <header><div><strong>Notificaciones</strong><small>{inbox.unread} sin leer</small></div><button type="button" aria-label="Actualizar notificaciones" disabled={busy} onClick={()=>void load()}><RefreshCw size={16}/></button></header>
    <div className="backoffice-inbox-actions"><button type="button" disabled={busy||!inbox.unread} onClick={()=>void mark()}><CheckCheck size={15}/>Marcar todas como leídas</button></div>
+   {connectionStatus!=='connected'&&<p role="status">{connectionStatus==='connecting'?'Conectando avisos en tiempo real…':'Reconectando avisos. Se actualizarán al recuperar la conexión; también puedes pulsar Actualizar.'}</p>}
    {error&&<p role="alert">{error}</p>}{busy&&<p role="status">Actualizando notificaciones…</p>}
    {!busy&&!inbox.items.length&&!error&&<p>No hay notificaciones por ahora.</p>}
    <ul>{inbox.items.map(item=><li key={item.id} className={item.read_at?'':'is-unread'}><button type="button" disabled={busy} onClick={async()=>{if(!item.read_at&&!await mark(item))return;if(details.current)details.current.open=false;onNavigate(item.section);}}><strong>{item.title}</strong><span>{item.body}</span>{item.actor_name&&<span>Usuario: {item.actor_name}</span>}<time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}</time>{!item.read_at&&<small>Sin leer</small>}</button></li>)}</ul>

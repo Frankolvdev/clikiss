@@ -12,7 +12,8 @@ const prefixes={title:'# ',heading:'## ',subheading:'### ',bullet:'- '};
 assert.equal((await readFile(new URL('../content/legal/terms-and-conditions.md',import.meta.url),'utf8')).replace(/\r\n/g,'\n'),document.blocks.map(block=>(prefixes[block.type]??'')+block.text).join('\n\n')+'\n');
 assert.equal(document.blocks.filter(block=>block.type==='heading').length,27);
 if(process.argv[2]){
- const source=process.argv[2];assert.equal(createHash('sha256').update(await readFile(source)).digest('hex'),document.sourceSha256);
+ const original=JSON.parse(await readFile(new URL('../content/legal/archive/terms-and-conditions-2026-11-23-v1.json',import.meta.url),'utf8'));
+ const source=process.argv[2];assert.equal(createHash('sha256').update(await readFile(source)).digest('hex'),original.sourceSha256);
  const extract=`import sys,zipfile,xml.etree.ElementTree as E,json
 with zipfile.ZipFile(sys.argv[1]) as z: root=E.fromstring(z.read('word/document.xml'))
 n={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
@@ -22,7 +23,7 @@ for p in root.find('w:body',n):
   text=''.join((e.text or '') if e.tag.endswith('}t') else '\\t' if e.tag.endswith('}tab') else '\\n' for e in p.iter() if e.tag.split('}')[-1] in ['t','br','cr','tab'])
   if text: rows.append(text)
 print(json.dumps(rows,ensure_ascii=True))`;
- assert.deepEqual(expected,JSON.parse(execFileSync('python',['-c',extract,source],{encoding:'utf8'})),'Every original paragraph must be preserved without rewriting');
+ assert.deepEqual(original.blocks.map(block=>block.text),JSON.parse(execFileSync('python',['-c',extract,source],{encoding:'utf8'})),'The historical version must preserve every original paragraph');
 }
 await mkdir('.data/qa/terms',{recursive:true});
 const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL??'msedge',headless:true});

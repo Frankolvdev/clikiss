@@ -5,7 +5,7 @@ import path from 'node:path';
 import ffmpeg from 'ffmpeg-static';
 
 // Decode locally with no network protocols, strip audio/metadata and bound processing.
-export async function normalizeIdentityVideo(input){
+export async function normalizeIdentityVideo(input,{minimumDuration=5}={}){
  if(input.length>8*1024*1024||!(input.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))||input.subarray(4,8).toString()==='ftyp'))throw Error('VIDEO_FORMAT');
  const directory=await mkdtemp(path.join(tmpdir(),'clikiss-identity-'));
  try{
@@ -17,7 +17,7 @@ export async function normalizeIdentityVideo(input){
    child.stdout.on('data',chunk=>{progress=(progress+chunk).slice(-4096);for(const match of progress.matchAll(/out_time_us=(\d+)/g))duration=Math.max(duration,Number(match[1])/1e6);});
    child.on('error',error=>{clearTimeout(timeout);reject(error);});child.on('close',code=>{clearTimeout(timeout);if(code===0&&!timedOut)resolve();else reject(Error(timedOut?'VIDEO_TIMEOUT':'VIDEO_INVALID'));});
   });
-  const bytes=await readFile(output);if(duration<5||duration>12.5||bytes.length>8*1024*1024)throw Error('VIDEO_DURATION');return bytes;
+  const bytes=await readFile(output);if(duration<minimumDuration||duration>12.5||bytes.length>8*1024*1024)throw Error('VIDEO_DURATION');return bytes;
  }finally{
   if(path.dirname(path.resolve(directory))!==path.resolve(tmpdir())||!path.basename(directory).startsWith('clikiss-identity-'))throw Error('UNSAFE_TEMP_PATH');
   await rm(directory,{recursive:true,force:true});

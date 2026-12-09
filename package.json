@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/run-app.mjs",
-    "build": "next build",
+    "build": "node scripts/build-legal-docs.mjs && next build",
     "start": "node scripts/run-app.mjs --production",
     "lint": "eslint",
     "test": "node --test scripts/social-model.test.cjs scripts/feed-storage.test.cjs",
@@ -27,6 +27,8 @@
     "test:chat:navigation": "node scripts/test-chat-navigation.mjs",
     "test:startup": "node scripts/test-startup.mjs",
     "test:terms": "node scripts/test-terms.mjs",
+    "legal:build": "node scripts/build-legal-docs.mjs",
+    "test:legal": "node scripts/test-legal-documents.mjs",
     "staff:grant": "node scripts/grant-staff.mjs",
     "identity:key": "node scripts/identity-key.mjs",
     "maintenance": "node scripts/maintenance.mjs",

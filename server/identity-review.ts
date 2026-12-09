@@ -32,7 +32,7 @@ export async function identityReview(request:Request,actor:string,role:string){
    const details=row.details_encrypted?JSON.parse(openIdentity(row.details_encrypted,`${row.user_id}:${row.id}:details`).toString('utf8')):null;
    const documents=(await db.query('SELECT slot,mime FROM identity_documents WHERE submission_id=$1 ORDER BY slot',[id])).rows.map(d=>({slot:d.slot,mime:d.mime,url:`/api/v1/verification-documents/${id}/${d.slot}`}));
    await db.query("INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,'identity.open',$2,'{}')",[actor,id]);
-   return json({id:row.id,userId:row.user_id,name:row.name,email:row.email,status:row.status,revision:row.revision,challenge:row.challenge,instruction:identityInstruction(row.challenge),documentType:row.document_type,submittedAt:row.submitted_at,reason:row.reason,validUntil:row.valid_until,details,documents});
+   return json({id:row.id,userId:row.user_id,name:row.name,email:row.email,status:row.status,revision:row.revision,challenge:row.challenge,instruction:identityInstruction(row.challenge,details?.captureProtocol??'guided-video-v1'),documentType:row.document_type,submittedAt:row.submitted_at,reason:row.reason,validUntil:row.valid_until,requestedParts:row.requested_parts,details,documents});
   }
   const state=z.enum(['pending','approved','rejected','resubmit','revoked','draft','seed']).parse(params.get('state')??'pending'),page=z.coerce.number().int().min(0).max(10000).parse(params.get('page')??0);
   if(state==='seed')return json((await db.query(`SELECT t.user_id AS id,u.name,u.email,
@@ -44,8 +44,8 @@ export async function identityReview(request:Request,actor:string,role:string){
  }
  const base={id:z.uuid(),revision:z.number().int().min(0),reason:z.string().trim().min(8).max(500)};
  const value=await body(request,z.discriminatedUnion('decision',[
-  z.object({...base,decision:z.literal('approved'),birthDate:z.iso.date(),expiresOn:z.iso.date().nullable(),noExpiry:z.boolean(),checks:z.object({documentReadable:z.literal(true),documentGenuine:z.literal(true),faceMatches:z.literal(true),challengeMatches:z.literal(true).optional(),motionMatches:z.literal(true).optional(),adultConfirmed:z.literal(true)})}),
-  z.object({...base,decision:z.enum(['rejected','resubmit','revoked'])})
+  z.object({...base,decision:z.literal('approved'),birthDate:z.iso.date().optional(),expiresOn:z.iso.date().nullable().optional(),noExpiry:z.boolean().optional(),checks:z.object({documentReadable:z.literal(true),documentGenuine:z.literal(true),documentValid:z.literal(true).optional(),faceMatches:z.literal(true),challengeMatches:z.literal(true).optional(),motionMatches:z.literal(true).optional(),adultConfirmed:z.literal(true)})}),
+  z.object({...base,decision:z.enum(['rejected','resubmit','revoked']),requestedParts:z.array(z.enum(['details','front','back','selfie'])).min(1).max(4).optional()})
  ]));
  const client=await db.connect();try{
   await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(73190211)');
@@ -65,18 +65,26 @@ export async function identityReview(request:Request,actor:string,role:string){
    const slots=(await client.query('SELECT slot FROM identity_documents WHERE submission_id=$1',[row.id])).rows.map(d=>d.slot);
    if(row.purged_at||!row.details_encrypted||!['front','selfie',...(row.document_type==='passport'?[]:['back'])].every(slot=>slots.includes(slot)))throw new HttpError(409,'Faltan evidencias. Solicita nuevas fotos.');
    const details=JSON.parse(openIdentity(row.details_encrypted,`${row.user_id}:${row.id}:details`).toString('utf8'));
-   if(details.captureProtocol==='guided-video-v1'){
+   if(['guided-video-v1','guided-video-v2'].includes(details.captureProtocol)){
     const video=(await client.query("SELECT 1 FROM identity_documents WHERE submission_id=$1 AND slot='selfie' AND mime='video/mp4'",[row.id])).rowCount;
     if(!video||!value.checks.motionMatches)throw new HttpError(400,'Revisa el video completo y confirma el movimiento solicitado antes de aprobar.');
    }else if(!value.checks.challengeMatches)throw new HttpError(400,'Esta solicitud antigua requiere comprobar el código en papel de la selfie.');
-   if(details.birthDate!==value.birthDate)throw new HttpError(400,'La fecha del documento no coincide con la declarada. Solicita una corrección.');
-   try{validUntil=manualIdentityValidity(value.birthDate,value.expiresOn,value.noExpiry);}catch{throw new HttpError(400,'No se puede aprobar: verifica los 18 años cumplidos y la vigencia real del documento.');}
+   if(value.birthDate!==undefined&&details.birthDate!==value.birthDate)throw new HttpError(400,'La fecha del documento no coincide con la declarada. Solicita una corrección.');
+   const declaredExpiry=typeof details.noExpiry==='boolean';
+   if(declaredExpiry&&(value.expiresOn!==undefined&&value.expiresOn!==details.expiresOn||value.noExpiry!==undefined&&value.noExpiry!==details.noExpiry))throw new HttpError(400,'El vencimiento no coincide con lo declarado. Solicita corregir Tus datos.');
+   if(declaredExpiry&&!value.checks.documentValid)throw new HttpError(400,'Confirma que el vencimiento declarado coincide con el documento y que está vigente.');
+   if(!declaredExpiry&&(value.birthDate===undefined||value.noExpiry===undefined))throw new HttpError(409,'Solicita corregir Tus datos para completar el vencimiento del documento.');
+   try{validUntil=manualIdentityValidity(details.birthDate,declaredExpiry?details.expiresOn:value.expiresOn??null,declaredExpiry?details.noExpiry:value.noExpiry!);}catch{throw new HttpError(400,'No se puede aprobar: verifica los 18 años cumplidos y la vigencia real del documento.');}
   }
-  await client.query("UPDATE identity_submissions SET status=$2,revision=revision+1,reviewed_by=$3,reviewed_at=now(),reason=$4,valid_until=$5,purge_after=COALESCE($5::timestamptz,now())+interval '30 days' WHERE id=$1",[row.id,value.decision,actor,value.reason,validUntil]);
+  const availableParts=row.document_type==='passport'?['details','front','selfie']:['details','front','back','selfie'];
+  const requestedParts=value.decision==='resubmit'?[...new Set(value.requestedParts??availableParts)]:[];
+  if(requestedParts.some(part=>!availableParts.includes(part)))throw new HttpError(400,'Selecciona únicamente las partes que corresponden a este documento.');
+  await client.query("UPDATE identity_submissions SET status=$2,revision=revision+1,reviewed_by=$3,reviewed_at=now(),reason=$4,valid_until=$5,requested_parts=$6,purge_after=COALESCE($5::timestamptz,now())+interval '30 days' WHERE id=$1",[row.id,value.decision,actor,value.reason,validUntil,requestedParts]);
   await client.query("UPDATE identity_verifications SET provider='manual',status=$2,is_adult=$3,valid_until=$4,checked_at=now(),updated_at=now() WHERE user_id=$1 AND session_id=$5",[row.user_id,value.decision==='approved'?'approved':value.decision==='resubmit'?'review':'declined',value.decision==='approved',validUntil,row.id]);
-  await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actor,'identity.'+value.decision,row.id,JSON.stringify({provider:'manual',reason:value.reason,...(value.decision==='approved'?{checks:value.checks,validUntil:validUntil?.toISOString()}:{})})]);
+  await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actor,'identity.'+value.decision,row.id,JSON.stringify({provider:'manual',reason:value.reason,requestedParts,...(value.decision==='approved'?{checks:value.checks,validUntil:validUntil?.toISOString()}:{})})]);
   const titles:Record<string,string>={approved:'Tu identidad fue aprobada',rejected:'Tu verificación no fue aprobada',resubmit:'Necesitamos corregir tu verificación',revoked:'Tu verificación fue revocada'},title=titles[value.decision];
-  await moderationNotice(client,row.user_id,{eventKey:`identity:${row.id}:${row.revision}:${value.decision}`,kind:'identity-'+value.decision,title,body:`${title}. Indicaciones del equipo: ${value.reason}`});
+  const partLabels:Record<string,string>={details:'Tus datos',front:'Frente del documento',back:'Reverso del documento',selfie:'Video del rostro'};
+  await moderationNotice(client,row.user_id,{eventKey:`identity:${row.id}:${row.revision}:${value.decision}`,kind:'identity-'+value.decision,title,body:`${title}. Indicaciones del equipo: ${value.reason}${requestedParts.length?' Corrige únicamente: '+requestedParts.map(part=>partLabels[part]).join(', ')+'.':''}`});
   await client.query('COMMIT');return json({ok:true});
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }
