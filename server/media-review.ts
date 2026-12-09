@@ -16,7 +16,7 @@ export async function mediaReview(request:Request,actor:string,role:string){
    FROM media_assets m JOIN "user" u ON u.id=m.owner_id LEFT JOIN identity_verifications k ON k.user_id=m.owner_id WHERE m.review_state=$1 ORDER BY m.created_at DESC,m.id LIMIT 25 OFFSET $2`,[state,page*25])).rows);
  }
  const value=await body(request,z.discriminatedUnion('decision',[
-  z.object({decision:z.literal('approved'),id:z.uuid(),revision:z.number().int().min(0),reason:z.string().trim().min(5).max(500),evidence:z.string().trim().min(10).max(200),ownershipConfirmed:z.literal(true),legacyOwnerOnly:z.boolean().default(false),participantEvidence:z.array(z.object({id:z.uuid(),reference:z.string().trim().min(10).max(200)})).max(10).default([])}),
+  z.object({decision:z.literal('approved'),id:z.uuid(),revision:z.number().int().min(0),reason:z.string().trim().max(500).optional().default('Contenido aprobado.'),evidence:z.string().trim().min(10).max(200),ownershipConfirmed:z.literal(true),legacyOwnerOnly:z.boolean().default(false),participantEvidence:z.array(z.object({id:z.uuid(),reference:z.string().trim().min(10).max(200)})).max(10).default([])}),
   z.object({decision:z.enum(['rejected','rejected-delete']),id:z.uuid(),revision:z.number().int().min(0),reason:z.string().trim().min(5).max(500)})
  ]));
  const client=await db.connect();try{
@@ -42,7 +42,7 @@ export async function mediaReview(request:Request,actor:string,role:string){
   if(value.decision==='approved')await client.query("UPDATE posts SET expires_at=CASE WHEN story AND publication_started_at IS NULL THEN now()+interval '24 hours' ELSE expires_at END,publication_started_at=COALESCE(publication_started_at,now()) WHERE media_id=$1",[asset.id]);
   await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actor,'media.'+value.decision,value.id,JSON.stringify({reason:value.reason,...(value.decision==='approved'?{evidence:value.evidence,ownershipConfirmed:true,legacyOwnerOnly:value.legacyOwnerOnly,staffExemption:Boolean(identity.exempt),sessionId:identity.session_id,participantEvidence:value.participantEvidence,participantsRevision:asset.participants_revision,participants:participants.map(p=>({id:p.id,userId:p.user_id,sessionId:p.identity_session_id}))}:{})})]);
   const title=deleting?'Tu contenido fue rechazado y eliminado':decision==='approved'?'Tu contenido fue aprobado':'Tu contenido fue rechazado';
-  await moderationNotice(client,asset.owner_id,{eventKey:`media:${asset.id}:${asset.review_revision}:${value.decision}`,kind:'media-'+value.decision,title,body:`${title}. Motivo del equipo: ${value.reason}`});
+  await moderationNotice(client,asset.owner_id,{eventKey:`media:${asset.id}:${asset.review_revision}:${value.decision}`,kind:'media-'+value.decision,title,body:value.decision==='approved'?`${title}.`:`${title}. Motivo del equipo: ${value.reason}`});
   const objects=[...new Set([asset.object_key,asset.preview_key,asset.loop_key,asset.id+'.preview',asset.id+'.loop'].filter(Boolean))] as string[];
   if(deleting){
    await client.query('INSERT INTO media_deletions(object_key) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING',[objects]);

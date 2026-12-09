@@ -933,7 +933,7 @@
   },
   "verification-policy": {
     "source": "content/legal/verification-policy.md",
-    "sourceSha256": "1443cc7d058994f240bc399303c809a2d7c61612c1713e99571bf399cb9cb035",
+    "sourceSha256": "d7256019b6d40632dea335c82d37322db56451ffcc0f169ca7345bf1b2f86f83",
     "version": "verification-2026-12-09-v2",
     "publishedAt": "2026-12-09",
     "blocks": [
@@ -1035,7 +1035,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Los resultados pueden ser aprobación, corrección solicitada, rechazo o revocación cuando corresponda. Se conserva el motivo de la decisión. La aprobación ordinaria tiene un máximo de un año desde la revisión y está limitada por el vencimiento confirmado del documento. No implica la aprobación de cada publicación ni el consentimiento de otras personas."
+        "text": "Los resultados pueden ser aprobación, corrección solicitada, rechazo o revocación cuando corresponda. Se conserva el resultado de la decisión y, en las correcciones, rechazos y revocaciones, su motivo. La aprobación ordinaria tiene un máximo de un año desde la revisión y está limitada por el vencimiento confirmado del documento. No implica la aprobación de cada publicación ni el consentimiento de otras personas."
       },
       {
         "type": "paragraph",

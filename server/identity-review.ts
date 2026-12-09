@@ -44,7 +44,7 @@ export async function identityReview(request:Request,actor:string,role:string){
  }
  const base={id:z.uuid(),revision:z.number().int().min(0),reason:z.string().trim().min(8).max(500)};
  const value=await body(request,z.discriminatedUnion('decision',[
-  z.object({...base,decision:z.literal('approved'),birthDate:z.iso.date().optional(),expiresOn:z.iso.date().nullable().optional(),noExpiry:z.boolean().optional(),checks:z.object({documentReadable:z.literal(true),documentGenuine:z.literal(true),documentValid:z.literal(true).optional(),faceMatches:z.literal(true),challengeMatches:z.literal(true).optional(),motionMatches:z.literal(true).optional(),adultConfirmed:z.literal(true)})}),
+  z.object({...base,reason:z.string().trim().max(500).optional().default('Identidad aprobada.'),decision:z.literal('approved'),birthDate:z.iso.date().optional(),expiresOn:z.iso.date().nullable().optional(),noExpiry:z.boolean().optional(),checks:z.object({documentReadable:z.literal(true),documentGenuine:z.literal(true),documentValid:z.literal(true).optional(),faceMatches:z.literal(true),challengeMatches:z.literal(true).optional(),motionMatches:z.literal(true).optional(),adultConfirmed:z.literal(true)})}),
   z.object({...base,decision:z.enum(['rejected','resubmit','revoked']),requestedParts:z.array(z.enum(['details','front','back','selfie'])).min(1).max(4).optional()})
  ]));
  const client=await db.connect();try{
@@ -84,7 +84,7 @@ export async function identityReview(request:Request,actor:string,role:string){
   await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actor,'identity.'+value.decision,row.id,JSON.stringify({provider:'manual',reason:value.reason,requestedParts,...(value.decision==='approved'?{checks:value.checks,validUntil:validUntil?.toISOString()}:{})})]);
   const titles:Record<string,string>={approved:'Tu identidad fue aprobada',rejected:'Tu verificación no fue aprobada',resubmit:'Necesitamos corregir tu verificación',revoked:'Tu verificación fue revocada'},title=titles[value.decision];
   const partLabels:Record<string,string>={details:'Tus datos',front:'Frente del documento',back:'Reverso del documento',selfie:'Video del rostro'};
-  await moderationNotice(client,row.user_id,{eventKey:`identity:${row.id}:${row.revision}:${value.decision}`,kind:'identity-'+value.decision,title,body:`${title}. Indicaciones del equipo: ${value.reason}${requestedParts.length?' Corrige únicamente: '+requestedParts.map(part=>partLabels[part]).join(', ')+'.':''}`});
+  await moderationNotice(client,row.user_id,{eventKey:`identity:${row.id}:${row.revision}:${value.decision}`,kind:'identity-'+value.decision,title,body:value.decision==='approved'?`${title}.`:`${title}. Indicaciones del equipo: ${value.reason}${requestedParts.length?' Corrige únicamente: '+requestedParts.map(part=>partLabels[part]).join(', ')+'.':''}`});
   await client.query('COMMIT');return json({ok:true});
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }

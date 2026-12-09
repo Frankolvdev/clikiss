@@ -46,7 +46,7 @@ Si las evidencias anteriores ya se retiraron o eliminaron, se necesita una solic
 
 ## 6. Resultado, vigencia y retirada
 
-Los resultados pueden ser aprobación, corrección solicitada, rechazo o revocación cuando corresponda. Se conserva el motivo de la decisión. La aprobación ordinaria tiene un máximo de un año desde la revisión y está limitada por el vencimiento confirmado del documento. No implica la aprobación de cada publicación ni el consentimiento de otras personas.
+Los resultados pueden ser aprobación, corrección solicitada, rechazo o revocación cuando corresponda. Se conserva el resultado de la decisión y, en las correcciones, rechazos y revocaciones, su motivo. La aprobación ordinaria tiene un máximo de un año desde la revisión y está limitada por el vencimiento confirmado del documento. No implica la aprobación de cada publicación ni el consentimiento de otras personas.
 
 Puedes retirar la verificación desde Mi perfil. Retirarla, revocarla o dejar que venza puede ocultar publicaciones y desactivar Aventura. La preferencia de Aventura puede mantenerse guardada para una futura aprobación, pero no produce disponibilidad mientras falte una verificación vigente.
 
