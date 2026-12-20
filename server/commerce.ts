@@ -6,6 +6,7 @@ import {body,HttpError,json,requireUser} from './http';
 import {ensureProfile} from './profiles';
 import {COMMERCE_PRODUCTS,CommerceError} from '../shared/commerce-catalog.mjs';
 import {CENTENARIO_PACKAGES} from '../shared/centenario-packages';
+import {customCentenarioPackage} from '../shared/centenario-amount.mjs';
 import {lockWallet,settleExpiry,walletSummary,purchaseBenefit,awardMilestones} from '../shared/centenario-wallet.mjs';
 import {claimReferral} from '../shared/centenario-rewards.mjs';
 import {PayPalRestClient,PayPalSandboxError,paypalCredentials} from '../shared/paypal-sandbox.mjs';
@@ -19,7 +20,7 @@ export async function commerce(request:Request){
   const value=request.method==='GET'?null:await body(request,z.discriminatedUnion('action',[
    z.object({action:z.literal('purchase'),productId:z.string().max(80),requestKey:z.uuid(),acceptTerms:z.boolean().optional(),termsVersion:z.string().max(80).optional()}),
    z.object({action:z.literal('initialize')}),
-   z.object({action:z.literal('create'),packageId:z.string().max(80),requestKey:z.uuid(),acceptTerms:z.boolean().optional(),termsVersion:z.string().max(80).optional()}),
+   z.object({action:z.literal('create'),packageId:z.string().max(80),centenarios:z.number().int().optional(),requestKey:z.uuid(),acceptTerms:z.boolean().optional(),termsVersion:z.string().max(80).optional()}),
    z.object({action:z.literal('capture'),orderId:z.string().regex(/^[a-z0-9]{5,64}$/i)}),
    z.object({action:z.literal('referral'),code:z.uuid()}),
    z.object({action:z.literal('theme'),theme:z.enum(['rose','gold','violet','ocean'])}),
@@ -32,7 +33,8 @@ export async function commerce(request:Request){
   if(value?.action==='initialize'){const gateway=new PayPalRestClient();await gateway.token();return json({clientId:paypalCredentials().clientId,environment:commerceEnvironment(),termsVersion:COMMERCE_TERMS_VERSION});}
   // Persist create request IDs before network calls so an uncertain response can be retried safely.
   if(value?.action==='create'){
-   const pack=CENTENARIO_PACKAGES.find(item=>item.id===value.packageId);if(!pack)throw new HttpError(400,'Paquete no disponible.');
+   const pack=value.packageId==='custom'?customCentenarioPackage(value.centenarios):value.centenarios===undefined?CENTENARIO_PACKAGES.find(item=>item.id===value.packageId):null;
+   if(!pack)throw new HttpError(400,'Elija un paquete o una cantidad entera entre 40 y 100,000 centenarios (mínimo $20 MXN).');
    await db.query('INSERT INTO wallets(user_id) VALUES($1) ON CONFLICT DO NOTHING',[user.id]);
    await db.query('INSERT INTO centenario_orders(id,user_id,request_key,package_id,centenarios,amount_minor,currency,create_request_id,capture_request_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(user_id,request_key) DO NOTHING',[crypto.randomUUID(),user.id,value.requestKey,pack.id,pack.centenarios,pack.amountMinor,pack.currency,crypto.randomUUID(),crypto.randomUUID()]);
   }
@@ -46,7 +48,7 @@ export async function commerce(request:Request){
    if(value?.action==='create'){
     const row=(await client.query('SELECT * FROM centenario_orders WHERE user_id=$1 AND request_key=$2 FOR UPDATE',[user.id,value.requestKey])).rows[0];
     const wallet=await lockWallet(client,user.id);if(wallet.frozen)throw new HttpError(409,'Su cartera requiere revisión antes de recargar.');
-    if(row.package_id!==value.packageId)throw new HttpError(409,'La solicitud corresponde a otro paquete.');
+    if(row.package_id!==value.packageId||value.packageId==='custom'&&row.centenarios!==value.centenarios)throw new HttpError(409,'La solicitud corresponde a otro paquete o cantidad.');
     if(!row.paypal_order_id){const remote=await new PayPalRestClient().create(row);if(typeof remote.id!=='string'||!/^[a-z0-9]{5,64}$/i.test(remote.id))throw new HttpError(503,'Respuesta de PayPal no válida.');await client.query("UPDATE centenario_orders SET paypal_order_id=$2,state='created' WHERE id=$1",[row.id,remote.id]);row.paypal_order_id=remote.id;}
     result={orderId:row.paypal_order_id};
    }else if(value?.action==='capture'){
@@ -64,7 +66,7 @@ export async function commerce(request:Request){
       AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=$1 AND b.target_id=l.user_id) OR (b.user_id=l.user_id AND b.target_id=$1)) ORDER BY l.created_at DESC,l.id LIMIT 30`,[user.id])).rows;
      const referral=(await client.query("SELECT (SELECT referrer_id FROM wallet_referrals WHERE invitee_id=$1) IS NOT NULL AS registered,(SELECT count(*)::int FROM wallet_movements WHERE user_id=$1 AND event_key LIKE 'reward:referral:%:referrer' AND created_at>=date_trunc('month',now() AT TIME ZONE 'America/Mexico_City') AT TIME ZONE 'America/Mexico_City') AS rewarded",[user.id])).rows[0];
      const visibility=(await client.query('SELECT s.enabled,s.boost_extra AS "boostExtra",s.free_percent AS "freePercent",COALESCE(discovery_bonus($1),0) AS bonus FROM visibility_settings s WHERE id',[user.id])).rows[0];
-     result={wallet:await walletSummary(client,user.id),movements,purchases,orders,referral,incomingLikes,products:COMMERCE_PRODUCTS.map(product=>product.id==='featured-30m'?{...product,disabled:!visibility.enabled||Number(visibility.bonus)>=Number(visibility.boostExtra),disabledReason:!visibility.enabled?'Temporalmente desactivado':'Refuerzo ya incluido'}:product),visibility,environment:commerceEnvironment(),paymentsEnabled:commerceReadiness().paymentsEnabled,termsVersion:COMMERCE_TERMS_VERSION};
+     result={wallet:await walletSummary(client,user.id),movements,purchases,orders,referral,incomingLikes,products:COMMERCE_PRODUCTS.map(product=>product.verification&&!visibility.enabled?{...product,disabled:true,disabledReason:'La visibilidad está temporalmente desactivada. No se realizará ningún cargo.'}:product.id==='featured-30m'?{...product,disabled:!visibility.enabled||Number(visibility.bonus)>=Number(visibility.boostExtra),disabledReason:!visibility.enabled?'Temporalmente desactivado':'Refuerzo ya incluido'}:product),visibility,environment:commerceEnvironment(),paymentsEnabled:commerceReadiness().paymentsEnabled,termsVersion:COMMERCE_TERMS_VERSION};
     }else if(value.action==='purchase')result={purchase:await purchaseBenefit(client,user.id,value.productId,value.requestKey)};
     else if(value.action==='referral')result=await claimReferral(client,user.id,value.code);
     else if(value.action==='theme'){
@@ -87,7 +89,7 @@ export async function commerce(request:Request){
       await client.query("INSERT INTO profile_interests(user_id,target_id,kind) VALUES($1,$2,'like') ON CONFLICT(user_id,target_id) DO UPDATE SET kind='like'",[user.id,value.targetId]);
       const mutual=(await client.query("SELECT 1 FROM profile_interests WHERE user_id=$1 AND target_id=$2 AND kind='like'",[value.targetId,user.id])).rowCount;
       if(mutual)await client.query("INSERT INTO conversations(id,user_low,user_high,kind) VALUES($1,LEAST($2::text,$3::text),GREATEST($2::text,$3::text),'match') ON CONFLICT(user_low,user_high) DO UPDATE SET kind='match'",[crypto.randomUUID(),user.id,value.targetId]);
-      await moderationNotice(client,value.targetId,{eventKey:'special-like:'+user.id+':'+value.targetId,kind:'special-like',title:'Recibió un like especial',body:`${user.name} quiere conocerle. Usted decide si corresponde al interés.`,link:'/?wallet=return'});result={ok:true,match:!!mutual};
+      await moderationNotice(client,value.targetId,{eventKey:'special-like:'+user.id+':'+value.targetId,kind:'special-like',title:'Recibió un like especial',body:`${user.name} quiere conocerle. Usted decide si corresponde al interés.`,link:'/?section=wallet'});result={ok:true,match:!!mutual};
      }
     }
    }

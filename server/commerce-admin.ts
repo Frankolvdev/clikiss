@@ -50,13 +50,13 @@ export async function commerceAdmin(request:Request,actorId:string,role:string){
     if(provider.dispute_id!==value.disputeId||provider.status!=='RESOLVED')throw new HttpError(409,'PayPal todavía no confirmó el cierre de la disputa.');
     await reconcileOrder(client,row.order_id);
     if(value.release)await client.query("UPDATE centenario_disputes SET status='RESOLVED',updated_at=now() WHERE dispute_id=$1",[value.disputeId]);
-    await moderationNotice(client,row.user_id,{eventKey:'dispute-review:'+crypto.randomUUID(),kind:'wallet',title:'Revisión de liquidación de disputa',body:value.reason,link:'/?wallet=return'});
+    await moderationNotice(client,row.user_id,{eventKey:'dispute-review:'+crypto.randomUUID(),kind:'wallet',title:'Revisión de liquidación de disputa',body:value.reason,link:'/?section=wallet'});
    }else if(value.action==='visibility-settings'){
     result=await updateVisibilitySettings(client,value);
    }else if(value.action==='freeze'||value.action==='unfreeze'){
     if(value.userId===actorId)throw new HttpError(403,'Otra persona del equipo debe revisar su cartera.');
     const wallet=await lockWallet(client,value.userId);if(wallet.closed_at)throw new HttpError(409,'La cuenta fue eliminada y su cartera permanece cerrada. Puede gestionar las devoluciones desde el historial.');await client.query('UPDATE wallets SET frozen=$2,freeze_reason=$3 WHERE user_id=$1',[value.userId,value.action==='freeze',value.reason]);
-    await moderationNotice(client,value.userId,{eventKey:'wallet-review:'+crypto.randomUUID(),kind:'wallet',title:value.action==='freeze'?'Cartera en revisión':'Revisión de cartera actualizada',body:value.reason,link:'/?wallet=return'});
+    await moderationNotice(client,value.userId,{eventKey:'wallet-review:'+crypto.randomUUID(),kind:'wallet',title:value.action==='freeze'?'Cartera en revisión':'Revisión de cartera actualizada',body:value.reason,link:'/?section=wallet'});
    }else if(value.action==='refund-benefit')result=await refundBenefit(client,value.id,actorId,value.reason);
    else if('id' in value){
     const order=(await client.query('SELECT * FROM centenario_orders WHERE id=$1 FOR UPDATE',[value.id])).rows[0];if(!order)throw new HttpError(404,'Orden no disponible.');

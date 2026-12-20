@@ -1,0 +1,24 @@
+.commerce-theme-rose { --profile-accent: #eb89ac; }
+.commerce-theme-gold { --profile-accent: #dfbc79; }
+.commerce-theme-violet { --profile-accent: #b898ec; }
+.commerce-theme-ocean { --profile-accent: #78c9dc; }
+
+:is(.social-dialog, .preview-card)[class*="commerce-theme-"]:not(.commerce-theme-) {
+  border-color: var(--profile-accent);
+}
+:is(.social-dialog, .preview-card)[class*="commerce-theme-"]:not(.commerce-theme-) :is(.social-cover, .preview-cover) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--profile-accent) 55%, #080808), #101014);
+  border-bottom: 3px solid var(--profile-accent);
+}
+.social-dialog[class*="commerce-theme-"]:not(.commerce-theme-) .social-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 40%, color-mix(in srgb, var(--profile-accent) 45%, transparent));
+}
+:is(.social-dialog, .preview-card)[class*="commerce-theme-"]:not(.commerce-theme-) :is(.social-avatar, .preview-initial) {
+  box-shadow: 0 0 0 3px var(--profile-accent), 0 0 28px color-mix(in srgb, var(--profile-accent) 30%, transparent);
+}
+.wallet-profile-color { padding: 20px; border: 1px solid #dfbc7940; border-radius: 16px; }
+.wallet-profile-color p { line-height: 1.5; }

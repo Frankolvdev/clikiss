@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./social.css";
+import "./profile-theme.css";
+import "./account-views.css";
 import "./auth.css";
 import "./features.css";
 import "./location-search.css";

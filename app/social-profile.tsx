@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Camera, Film, Grid2X2, ImagePlus, MapPin, MessageCircle, Plus, Star, Trash2, X } from "lucide-react";
 import { useAuth } from "./auth-context";
 import {VipBadge,VisibilityBadge} from './reputation-panel';
@@ -21,9 +21,10 @@ import type {ChatEvent} from './use-realtime';
 import { activeStories, canReview, emptySocialRecord, readSocialRecord, writeSocialRecord, type SocialPost, type SocialRecord } from "./social-store";
 
 type Person = Pick<Profile, "id" | "name" | "age" | "location" | "bio" | "interests" | "image" | "adventureAvailable" | "avatarVideo" | "gem" | "vipLevel" | "vipMembershipLevel" | "customizationTheme" | "visibilitySource">;
-type Props = { profile: Person; contacts: Profile[]; onClose: () => void; onContact?: () => void|false; initialStoryId?: string };
+type Props = { profile: Person; contacts: Profile[]; onClose: () => void; onContact?: () => void|false; initialStoryId?: string; embedded?:boolean };
 
-export default function SocialProfile({ profile, onClose, onContact, initialStoryId }: Props) {
+export default function SocialProfile({ profile, onClose, onContact, initialStoryId, embedded=false }: Props) {
+  const titleId=useId();
   const { user, requireAccount } = useAuth();
   const own = Boolean(user) && (profile.id === "me" || profile.id === user?.id);
   const [composerReady,setComposerReady]=useState(false),[checkingAccess,setCheckingAccess]=useState(false);
@@ -58,11 +59,10 @@ export default function SocialProfile({ profile, onClose, onContact, initialStor
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    root.current?.focus();
+    if(!embedded){document.body.style.overflow = "hidden";root.current?.focus();}
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
-    return () => { clearInterval(timer); document.body.style.overflow = overflow; previous?.focus(); };
-  }, []);
+    return () => { clearInterval(timer); if(!embedded){document.body.style.overflow = overflow; previous?.focus();} };
+  }, [embedded]);
 
   async function save(next: SocialRecord) {
     if (!requireAccount()) return false;
@@ -130,20 +130,20 @@ export default function SocialProfile({ profile, onClose, onContact, initialStor
   const eligibleInvitation = record.invitations.find((item) => item.recipientId === "me" && canReview(record, item.id, "me"));
   const reviewable = Boolean(user && eligibleInvitation && canReview(record, eligibleInvitation.id, eligibleInvitation.recipientId));
 
-  return <div className="social-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className={`social-dialog commerce-theme-${profile.customizationTheme??''}`} inert={Boolean(crop)} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="social-title" onKeyDown={(event) => {
-      if (event.key === "Escape") { if (story) setStory(null); else onClose(); }
-      if (event.key === "Tab") {
+  return <div className={embedded?"social-embedded":"social-backdrop"} onMouseDown={(event) => { if (!embedded&&event.target === event.currentTarget) onClose(); }}>
+    <div className={`social-dialog commerce-theme-${profile.customizationTheme??''}`} inert={Boolean(crop)} ref={root} tabIndex={-1} role={embedded?"region":"dialog"} aria-modal={embedded?undefined:true} aria-labelledby={titleId} onKeyDown={(event) => {
+      if (event.key === "Escape") { if (story) setStory(null); else if(!embedded)onClose(); }
+      if (!embedded&&event.key === "Tab") {
         const items = Array.from(root.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') ?? []).filter((item) => item.getClientRects().length > 0);
         const first = items[0], last = items.at(-1);
         if (event.shiftKey && (document.activeElement === first || document.activeElement === root.current)) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === root.current)) { event.preventDefault(); first?.focus(); }
       }
     }}>
-      <button type="button" className="social-close" onClick={onClose} aria-label="Cerrar perfil"><X size={22} /></button>
+      {!embedded&&<button type="button" className="social-close" onClick={onClose} aria-label="Cerrar perfil"><X size={22} /></button>}
       <div className="social-cover" inert={Boolean(story)}><BlobMedia blob={record.cover} fallback={record.coverUrl} className="social-cover-image" alt="Portada del perfil" />{own && <label className="social-photo-edit"><Camera size={15} /> Portada<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={busy || loading} onChange={(event) => { void changePhoto(event.target.files?.[0], "cover"); event.target.value = ""; }} /></label>}</div>
       <div className="social-content" inert={Boolean(story)}>
-        <div className="social-identity"><div className="social-avatar"><BlobMedia blob={record.avatar} fallback={record.avatarUrl ?? profile.image} loopSrc={record.avatarVideoUrl??profile.avatarVideo} alt={`Foto de ${profile.name}`} />{own && <label className="social-avatar-edit" aria-label="Cambiar foto de perfil"><Camera size={16} /><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={busy || loading} onChange={(event) => { void changePhoto(event.target.files?.[0], "avatar"); event.target.value = ""; }} /></label>}</div><div><h2 id="social-title">{profile.name}, {profile.age}</h2><p><MapPin size={14} /> {profile.location}</p></div>{onContact && <button type="button" className="direct-contact-button social-contact" onClick={()=>{if(onContact()===false)setNotice("Primero necesitas un match en Conexiones para conversar.");}}><MessageCircle size={16} /> Conversar</button>}</div>
+        <div className="social-identity"><div className="social-avatar"><BlobMedia blob={record.avatar} fallback={record.avatarUrl ?? profile.image} loopSrc={record.avatarVideoUrl??profile.avatarVideo} alt={`Foto de ${profile.name}`} />{own && <label className="social-avatar-edit" aria-label="Cambiar foto de perfil"><Camera size={16} /><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={busy || loading} onChange={(event) => { void changePhoto(event.target.files?.[0], "avatar"); event.target.value = ""; }} /></label>}</div><div><h2 id={titleId}>{profile.name}, {profile.age}</h2><p><MapPin size={14} /> {profile.location}</p></div>{onContact && <button type="button" className="direct-contact-button social-contact" onClick={()=>{if(onContact()===false)setNotice("Primero necesitas un match en Conexiones para conversar.");}}><MessageCircle size={16} /> Conversar</button>}</div>
         {own&&<section className="profile-card-photo-settings"><div className="card-photo-preview"><BlobMedia fallback={record.cardUrl??record.avatarUrl??profile.image} alt="Foto para Aventura y Conexiones"/></div><div><h3>Foto para Aventura y Conexiones</h3><p>{record.cardUrl?'Estás usando una foto especial para tus tarjetas.':'Tus tarjetas usan tu foto de perfil.'} Puedes elegir otra en formato vertical sin cambiar tu avatar.</p><div className="card-photo-actions"><label>Elegir foto vertical<input type="file" aria-label="Elegir foto para Aventura y Conexiones" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={busy||loading} onChange={(event)=>{void changePhoto(event.target.files?.[0],'card');event.target.value='';}}/></label>{record.cardUrl&&<button type="button" disabled={busy} onClick={()=>void resetCardPhoto()}>Usar foto de perfil</button>}</div></div></section>}
         <ProfileSafety profileId={profile.id} onBlocked={onClose}/>
         <GemBadge gem={profile.gem}/><VisibilityBadge source={profile.visibilitySource}/><VipBadge level={profile.vipLevel} membershipLevel={profile.vipMembershipLevel}/><p className="social-bio">{profile.bio}</p><div className="tile-tags">{profile.interests.map((interest, index) => <span className="interest-tag" key={`${interest}-${index}`}>{interest}</span>)}</div>

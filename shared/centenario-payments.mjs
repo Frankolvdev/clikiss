@@ -52,7 +52,7 @@ export async function applyOrderReversal(client,orderId,units,reason){
  if(debt)await client.query('UPDATE wallets SET debt=debt+$2 WHERE user_id=$1',[order.user_id,debt]);
  await client.query('INSERT INTO wallet_movements(id,user_id,event_key,kind,amount,description,reference) VALUES($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),order.user_id,`paypal-reversal:${order.id}:${units}`,'reversal',-delta,reason,order.id]);
  await client.query("UPDATE centenario_orders SET refunded_units=$2,state=CASE WHEN $2>=centenarios THEN 'refunded' ELSE state END,updated_at=now() WHERE id=$1",[order.id,Math.min(order.centenarios,units)]);
- await moderationNotice(client,order.user_id,{eventKey:`paypal-reversal:${order.id}:${units}`,kind:'wallet',title:`Saldo${order.environment==='sandbox'?' de prueba':''} ajustado por devolución`,body:`Se retiraron ${delta} centenarios${order.environment==='sandbox'?' sandbox':''}.${debt?' Los centenarios ya usados dejan un saldo pendiente y suspenden los beneficios hasta compensarlo.':''}`,link:'/?wallet=return'});
+ await moderationNotice(client,order.user_id,{eventKey:`paypal-reversal:${order.id}:${units}`,kind:'wallet',title:`Saldo${order.environment==='sandbox'?' de prueba':''} ajustado por devolución`,body:`Se retiraron ${delta} centenarios${order.environment==='sandbox'?' sandbox':''}.${debt?' Los centenarios ya usados dejan un saldo pendiente y suspenden los beneficios hasta compensarlo.':''}`,link:'/?section=wallet'});
 }
 export async function syncRefund(client,orderId,refundId,{gateway=new PayPalRestClient(),actorId=/** @type {string|null} */(null),reason='Devolución confirmada por PayPal'}={}){
  const order=(await client.query('SELECT * FROM centenario_orders WHERE id=$1 FOR UPDATE',[orderId])).rows[0];

@@ -1,4 +1,4 @@
-// Prices are authored on the server. Future order creation accepts a package ID only.
+// Fixed packages use server-authored prices; custom quantities use centenario-amount.mjs.
 export const CENTENARIO_PACKAGES = [
  {id:'centenarios-100',centenarios:100,amountMinor:5000,currency:'MXN'},
  {id:'centenarios-200',centenarios:200,amountMinor:10000,currency:'MXN'},

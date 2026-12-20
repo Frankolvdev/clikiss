@@ -1,0 +1,25 @@
+.account-view-nav,.profile-view-tabs { display:flex; gap:8px; flex-wrap:wrap; margin: 12px 0 24px; }
+.account-view-nav a,.profile-view-tabs button { display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px; border:1px solid #ffffff1a; border-radius:12px; color:var(--ink); background:#151216; text-decoration:none; font:inherit; }
+.account-view-nav a[aria-current="page"],.profile-view-tabs button[aria-selected="true"] { color:var(--gold); border-color:#dfbc7970; background:#dfbc7912; }
+.profile-view-tabs button { cursor:pointer; }
+.profile-view-tabs button:focus-visible,.account-view-nav a:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.profile-social-intro,.profile-gem-summary { display:flex; align-items:center; gap:24px; padding:24px; border:1px solid #dfbc7935; border-radius:20px; background:linear-gradient(125deg,#dfbc7910,#111014); margin-bottom:24px; }
+.profile-social-intro p { max-width:50ch; line-height:1.6; color:var(--muted); }
+.profile-gem-summary { justify-content:space-between; }
+.account-verification { max-width:1000px; margin-inline:auto; }
+.social-embedded > .social-dialog { height:auto; max-height:none; overflow:hidden; border-radius:20px; box-shadow:none; }
+.social-embedded .social-cover { border-radius:18px 18px 0 0; }
+.paypal-custom-option { display:flex!important; align-items:center; gap:10px; margin-top:16px; }
+.paypal-custom-option input[type="radio"] { width:18px!important; height:18px!important; flex:none; accent-color:#dfbc79; }
+.paypal-custom-amount { display:grid; gap:10px; margin-top:16px; }
+.paypal-custom-amount input { width:100%; min-height:48px; border:1px solid #dfbc7950; border-radius:10px; padding:12px; background:#151218; color:var(--ink); font:inherit; box-sizing:border-box; }
+.paypal-custom-amount input[aria-invalid="true"] { border-color:#ff9daf; }
+.paypal-custom-amount small { line-height:1.6; }
+.paypal-custom-amount [role="alert"] { color:#ff9daf; }
+@media(max-width:600px) {
+ .account-view-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+ .account-view-nav a { padding:12px 6px; flex-direction:column; font-size:12px; text-align:center; }
+ .profile-view-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .profile-view-tabs button { font-size:13px; padding:12px 8px; }
+ .profile-social-intro,.profile-gem-summary { padding:16px; gap:16px; flex-wrap:wrap; }
+}

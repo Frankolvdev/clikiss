@@ -21,7 +21,7 @@ export async function creditWallet(client,userId,{key,amount,source,description,
  const offset=source==='purchased'?Math.min(wallet.debt,amount):0;
  await client.query("INSERT INTO wallet_lots(id,user_id,source,original,remaining,event_key,expires_at) VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $3='promotional' THEN now()+interval '90 days' END)",[randomUUID(),userId,source,amount,amount-offset,key]);
  if(offset)await client.query('UPDATE wallets SET debt=debt-$2 WHERE user_id=$1',[userId,offset]);
- await moderationNotice(client,userId,{eventKey:'wallet:'+key,kind:'wallet',title:source==='purchased'?(wallet.environment==='sandbox'?'Centenarios de prueba abonados':'Centenarios abonados'):'Recibió una recompensa',body:`${description}: ${amount} centenarios${wallet.environment==='sandbox'?' sandbox':''}.${offset?' Parte del abono compensa un saldo pendiente por devolución.':''}`,link:'/?wallet=return'});
+ await moderationNotice(client,userId,{eventKey:'wallet:'+key,kind:'wallet',title:source==='purchased'?(wallet.environment==='sandbox'?'Centenarios de prueba abonados':'Centenarios abonados'):'Recibió una recompensa',body:`${description}: ${amount} centenarios${wallet.environment==='sandbox'?' sandbox':''}.${offset?' Parte del abono compensa un saldo pendiente por devolución.':''}`,link:'/?section=wallet'});
  return true;
 }
 export async function walletSummary(client,userId){
@@ -30,7 +30,8 @@ export async function walletSummary(client,userId){
  const entitlements=(await client.query('SELECT benefit,expires_at AS "expiresAt",wallet_has_benefit(user_id,benefit) AS active FROM wallet_entitlements WHERE user_id=$1 ORDER BY benefit',[userId])).rows;
  const specialLikes=(await client.query("SELECT COALESCE(sum(p.units-(SELECT count(*) FROM wallet_special_likes l WHERE l.purchase_id=p.id)),0)::int AS n FROM wallet_purchases p WHERE p.user_id=$1 AND p.product_id IN('special-like','special-likes-5') AND p.status='active'",[userId])).rows[0].n;
  const milestones=(await client.query(`SELECT p.name<>'' AND p.bio<>'' AND char_length(p.bio)>=20 AND p.location<>'' AND p.gender<>'' AND p.gem IS NOT NULL AND cardinality(p.interests)>0 AND media_is_public(p.avatar_id) AS complete,
- identity_verified_without_exemption(p.user_id) AND NOT p.synthetic AND p.suspended_at IS NULL AS verified FROM profiles p WHERE p.user_id=$1`,[userId])).rows[0]??{complete:false,verified:false};
+ identity_verified_without_exemption(p.user_id) AND NOT p.synthetic AND p.suspended_at IS NULL AS verified,
+ p.published AND NOT p.synthetic AND p.suspended_at IS NULL AND (media_is_public(p.avatar_id) OR media_is_public(p.card_photo_id)) AS "publicPhoto" FROM profiles p WHERE p.user_id=$1`,[userId])).rows[0]??{complete:false,verified:false};
  const customization=(await client.query("SELECT theme FROM wallet_customization WHERE user_id=$1 AND wallet_has_benefit(user_id,'customization')",[userId])).rows[0]?.theme??null;
  return {...wallet,...balances,total:balances.purchased+balances.promotional,spendable:wallet.frozen||wallet.debt?0:balances.purchased+balances.promotional,entitlements,specialLikes,milestones,customization};
 }
@@ -49,6 +50,11 @@ export async function purchaseBenefit(client,userId,productId,requestKey){
   if(Number(state.bonus)>=Number(state.boost_extra))throw new CommerceError('ALREADY_INCLUDED','Ya dispone del mismo refuerzo de un destacado. No necesita comprar otro.',409);
  }
  if(product.verification){const eligibility=(await client.query("SELECT identity_verified_without_exemption($1) AND NOT EXISTS(SELECT 1 FROM profiles WHERE user_id=$1 AND (synthetic OR suspended_at IS NOT NULL)) AND NOT EXISTS(SELECT 1 FROM vip_restrictions WHERE user_id=$1 AND active) AS allowed,vip_progress($1)->>'level' AS earned",[userId])).rows[0];if(!eligibility.allowed)throw new CommerceError('IDENTITY_REQUIRED','Necesita identidad y mayoría de edad verificadas y vigentes para comprar VIP.',403);if(eligibility.earned==='vip-plus'||eligibility.earned==='vip'&&product.benefit==='vip')throw new CommerceError('ALREADY_INCLUDED','Ya dispone de este nivel por trayectoria. No necesita comprarlo.',409);}
+ if(product.verification&&product.id!=='featured-30m'){
+  const visibility=(await client.query('SELECT s.enabled,p.published AND (media_is_public(p.avatar_id) OR media_is_public(p.card_photo_id)) AS eligible FROM visibility_settings s CROSS JOIN profiles p WHERE s.id AND p.user_id=$1 FOR SHARE OF s',[userId])).rows[0];
+  if(!visibility?.enabled)throw new CommerceError('VISIBILITY_DISABLED','La visibilidad está desactivada. No se realizará ningún cargo.',409);
+  if(!visibility.eligible)throw new CommerceError('PROFILE_NOT_ELIGIBLE','Necesita un perfil público con una foto aprobada para que su membresía pueda darle visibilidad.',403);
+ }
  if(product.benefit){
   const benefits=product.benefit==='plus'||product.benefit==='filters'?['plus','filters']:['vip','vip-plus'].includes(product.benefit)?['vip','vip-plus']:[product.benefit];
   if((await client.query('SELECT 1 FROM wallet_entitlements WHERE user_id=$1 AND benefit=ANY($2::text[]) AND expires_at>now()',[userId,benefits])).rowCount)throw new CommerceError('ALREADY_INCLUDED','Ya tiene este beneficio activo o incluido. Puede volver a comprar cuando termine su vigencia.',409);
@@ -60,7 +66,7 @@ export async function purchaseBenefit(client,userId,productId,requestKey){
  for(const lot of lots){if(!remaining)break;const units=Math.min(remaining,lot.remaining);await client.query('UPDATE wallet_lots SET remaining=remaining-$2 WHERE id=$1',[lot.id,units]);await client.query('INSERT INTO wallet_allocations(purchase_id,lot_id,amount) VALUES($1,$2,$3)',[id,lot.id,units]);remaining-=units;}
  await movement(client,userId,'purchase:'+id,'purchase',-product.cost,product.name,id);
  if(product.benefit)await client.query('INSERT INTO wallet_entitlements(user_id,benefit,expires_at) VALUES($1,$2,$3) ON CONFLICT(user_id,benefit) DO UPDATE SET expires_at=EXCLUDED.expires_at,expiry_notified_at=NULL',[userId,product.benefit,purchase.expires_at]);
- await moderationNotice(client,userId,{eventKey:'purchase:'+id,kind:'wallet',title:'Beneficio activado',body:`${product.name}: ${product.cost} centenarios${wallet.environment==='sandbox'?' sandbox':''}. Sin renovación automática.`,link:'/?wallet=return'});
+ await moderationNotice(client,userId,{eventKey:'purchase:'+id,kind:'wallet',title:'Beneficio activado',body:`${product.name}: ${product.cost} centenarios${wallet.environment==='sandbox'?' sandbox':''}. Sin renovación automática.`,link:'/?section=wallet'});
  return purchase;
 }
 export async function refundBenefit(client,purchaseId,actorId,reason){
@@ -85,7 +91,7 @@ export async function refundBenefit(client,purchaseId,actorId,reason){
  if(product?.benefit)await client.query("UPDATE wallet_entitlements SET expires_at=now() WHERE user_id=$1 AND benefit=$2 AND date_trunc('milliseconds',expires_at)=(SELECT date_trunc('milliseconds',expires_at) FROM wallet_purchases WHERE id=$3)",[purchase.user_id,product.benefit,purchase.id]);
  await movement(client,purchase.user_id,'refund-benefit:'+purchase.id,'refund',restored,'Reintegro de '+(product?.name??purchase.product_id),purchase.id);
  await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actorId,'wallet.refund-benefit',purchase.id,JSON.stringify({reason,restored})]);
- await moderationNotice(client,purchase.user_id,{eventKey:'refund-benefit:'+purchase.id,kind:'wallet',title:'Compra de beneficio reintegrada',body:`Se reintegraron ${restored} centenarios${wallet.environment==='sandbox'?' sandbox':''} conservando su vencimiento original. ${reason}`,link:'/?wallet=return'});
+ await moderationNotice(client,purchase.user_id,{eventKey:'refund-benefit:'+purchase.id,kind:'wallet',title:'Compra de beneficio reintegrada',body:`Se reintegraron ${restored} centenarios${wallet.environment==='sandbox'?' sandbox':''} conservando su vencimiento original. ${reason}`,link:'/?section=wallet'});
  return {restored};
 }
 export async function awardMilestones(client,userId){

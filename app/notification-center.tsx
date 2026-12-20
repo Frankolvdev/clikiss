@@ -6,11 +6,12 @@ import {ArrowUpRight, Bell, BellRing, CheckCheck, MessageCircle, X} from "lucide
 import {ProfilePhoto} from "./components";
 import type {AccountNotice} from './use-account-notifications';
 import type {Profile} from "./data";
+import {noticeDestination} from '../shared/account-navigation.mjs';
 
 type Alert = {targetId:string; unread:number; preview:string|null};
 export default function NotificationCenter({items, contacts, onOpen, onClose, onNotice,systemItems=[],systemUnread=0,systemError='',onReadSystem,onOpenSystem,connectionStatus='connected'}:{
  connectionStatus?:'connecting'|'connected'|'offline';
- systemItems?:AccountNotice[];systemUnread?:number;systemError?:string;onReadSystem?:(id?:string)=>Promise<void>;onOpenSystem?:()=>void;
+ systemItems?:AccountNotice[];systemUnread?:number;systemError?:string;onReadSystem?:(id?:string)=>Promise<void>;onOpenSystem?:(notice:AccountNotice)=>void;
  items:Alert[]; contacts:Profile[]; onOpen:(id:string)=>void; onClose:()=>void; onNotice:(text:string)=>void;
 }) {
  const [reading,setReading]=useState(false);
@@ -20,7 +21,7 @@ export default function NotificationCenter({items, contacts, onOpen, onClose, on
  const root=useRef<HTMLDivElement>(null);
  const unread=items.reduce((sum,item)=>sum+item.unread,0)+systemUnread;
  const visibleSystem=systemItems.filter(item=>filter==='all'||!item.read_at);
- async function openSystem(id?:string){if(reading||!onReadSystem)return;setReading(true);try{await onReadSystem(id);if(id){onOpenSystem?.();onClose();}}catch{onNotice('No se pudo marcar el aviso como le\u00eddo. Intenta de nuevo.');}finally{setReading(false);}}
+ async function openSystem(id?:string){if(reading||!onReadSystem)return;setReading(true);try{await onReadSystem(id);if(id){const notice=systemItems.find(item=>item.id===id);if(notice)onOpenSystem?.(notice);onClose();}}catch{onNotice('No se pudo marcar el aviso como le\u00eddo. Intenta de nuevo.');}finally{setReading(false);}}
  const visible=items.filter(item=>(item.preview||item.unread>0)&&(filter==="all"||item.unread>0));
  useEffect(()=>{
   const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;
@@ -50,7 +51,7 @@ export default function NotificationCenter({items, contacts, onOpen, onClose, on
    <div className="notification-list">
     {connectionStatus!=='connected'&&<p className="notification-system-error" role="status">{connectionStatus==='connecting'?'Conectando tus avisos…':'Reconectando tus avisos. Se actualizarán al recuperar la conexión.'}</p>}
     {systemError&&<p role="alert" className="notification-system-error">{systemError}</p>}
-    {visibleSystem.length>0&&<><div className="notification-list-label">AVISOS DE TU CUENTA<span>{visibleSystem.length}</span></div>{systemUnread>0&&<button type="button" className="notification-read-all" disabled={reading} onClick={()=>void openSystem()}>Marcar avisos del sistema como leídos</button>}{visibleSystem.map(item=><button type="button" key={item.id} disabled={reading} className={`notification-row notification-system-row ${!item.read_at?'is-unread':''}`} onClick={()=>void openSystem(item.id)}><span className="notification-avatar"><span className="notification-avatar-fallback"><Bell size={20}/></span></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.body}</span><small>{new Date(item.created_at).toLocaleString('es-MX')} · Ver en Mi perfil</small></span><span className="notification-row-end">{!item.read_at&&<i aria-label="Aviso sin leer"/>}<ArrowUpRight size={16}/></span></button>)}</>}
+    {visibleSystem.length>0&&<><div className="notification-list-label">AVISOS DE TU CUENTA<span>{visibleSystem.length}</span></div>{systemUnread>0&&<button type="button" className="notification-read-all" disabled={reading} onClick={()=>void openSystem()}>Marcar avisos del sistema como leídos</button>}{visibleSystem.map(item=><button type="button" key={item.id} disabled={reading} className={`notification-row notification-system-row ${!item.read_at?'is-unread':''}`} onClick={()=>void openSystem(item.id)}><span className="notification-avatar"><span className="notification-avatar-fallback"><Bell size={20}/></span></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.body}</span><small>{new Date(item.created_at).toLocaleString('es-MX')} · {noticeDestination(item).section==='wallet'?'Ver en Mis centenarios':noticeDestination(item).section==='verification'?'Ver mi verificación':'Ver en Mi perfil'}</small></span><span className="notification-row-end">{!item.read_at&&<i aria-label="Aviso sin leer"/>}<ArrowUpRight size={16}/></span></button>)}</>}
 
     {visible.length?<><div className="notification-list-label">CONVERSACIONES<span>{visible.length}</span></div>{visible.map(item=>{
      const person=contacts.find(contact=>contact.id===item.targetId),name=person?.name??"Una conexión";

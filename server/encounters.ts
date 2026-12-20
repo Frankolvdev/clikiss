@@ -59,7 +59,7 @@ export async function encounters(request:Request){
    }
    row=(await client.query(`INSERT INTO encounters(id,conversation_id,user_low,user_high,requested_by,low_confirmed_at,high_confirmed_at)
     VALUES($1,$2,$3,$4,$5,CASE WHEN $3=$5 THEN now() END,CASE WHEN $4=$5 THEN now() END) RETURNING *`,[value.id,conversation.id,pair.low,pair.high,user.id])).rows[0];
-   await moderationNotice(client,value.personId,{eventKey:`encounter:${row.id}:request`,kind:'encounter',title:'Tiene una solicitud de confirmación de encuentro',body:'Entre a Reseñas y VIP para confirmar o rechazar, por separado, si tuvieron un encuentro no comercial. No necesita compartir detalles íntimos.',link:'/?reputation=return'});
+   await moderationNotice(client,value.personId,{eventKey:`encounter:${row.id}:request`,kind:'encounter',title:'Tiene una solicitud de confirmación de encuentro',body:'Entre a Reseñas y VIP para confirmar o rechazar, por separado, si tuvieron un encuentro no comercial. No necesita compartir detalles íntimos.',link:'/?section=profile&tab=reputation'});
   }else{
    row=(await client.query('SELECT * FROM encounters WHERE id=$1 AND $2 IN(user_low,user_high) FOR UPDATE',[value.id,user.id])).rows[0];
    if(!row)throw new HttpError(404,'Solicitud no disponible.');
@@ -76,7 +76,7 @@ export async function encounters(request:Request){
     await client.query("UPDATE encounters SET status='confirmed',low_confirmed_at=COALESCE(low_confirmed_at,now()),high_confirmed_at=COALESCE(high_confirmed_at,now()),confirmed_at=now(),revision=revision+1 WHERE id=$1",[row.id]);
     for(const [owner,recipient] of [[row.user_low,row.user_high],[row.user_high,row.user_low]]){
      await client.query('INSERT INTO review_invitations(id,owner_id,recipient_id,encounter_id) VALUES($1,$2,$3,$4)',[crypto.randomUUID(),owner,recipient,row.id]);
-     await moderationNotice(client,recipient,{eventKey:`encounter:${row.id}:confirmed:${recipient}`,kind:'encounter',title:'Ambas personas confirmaron el encuentro',body:'Ya puede dejar su reseña. Se publicará tras la moderación y cuando ambos respondan o transcurran siete días desde la confirmación.',link:'/?reputation=return'});
+     await moderationNotice(client,recipient,{eventKey:`encounter:${row.id}:confirmed:${recipient}`,kind:'encounter',title:'Ambas personas confirmaron el encuentro',body:'Ya puede dejar su reseña. Se publicará tras la moderación y cuando ambos respondan o transcurran siete días desde la confirmación.',link:'/?section=profile&tab=reputation'});
     }
    }else await client.query('UPDATE encounters SET status=$2,revision=revision+1 WHERE id=$1',[row.id,value.action==='withdraw'?'withdrawn':'declined']);
   }

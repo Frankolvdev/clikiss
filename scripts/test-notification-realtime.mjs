@@ -43,7 +43,7 @@ try{
  await new Promise(resolve=>setTimeout(resolve,150));assert.equal(owner.events.filter(event=>event.type==='account').length,accountCount,'Rolled back wallet changes must not notify clients.');
  // Processing and participation changes update private lists without ten-second polling.
  let publicationCalls=0;front.on('request',request=>{if(request.url().endsWith('/api/v1/publications')&&request.method()==='GET')publicationCalls++;});
- await front.evaluate(()=>window.dispatchEvent(new Event('clikiss-open-wallet')));
+ await front.evaluate(()=>window.dispatchEvent(new Event('clikiss-open-publications')));
  const publications=front.locator('.publication-center');await publications.getByRole('heading',{name:'Tus publicaciones y participaciones',exact:true}).waitFor();
  const mediaAdded=wait(owner.socket,'account'),unrelatedBefore=support.events.filter(event=>event.type==='account').length;
  await db.query("INSERT INTO media_assets(id,owner_id,object_key,mime,bytes,status,participants_revision) VALUES($1,$2,$3,'image/webp',100,'processing',1)",[publicationAsset,owner.id,publicationObject]);

@@ -34,7 +34,7 @@ export async function reputationAdmin(request:Request,actor:string,role:string){
    const old=(await client.query('SELECT revision FROM vip_restrictions WHERE user_id=$1 FOR UPDATE',[target])).rows[0];
    if((old?.revision??0)!==value.revision)throw new HttpError(409,'La restricción cambió. Actualice el panel.');
    await client.query('INSERT INTO vip_restrictions(user_id,active,reason,updated_by) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET active=EXCLUDED.active,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=now(),revision=vip_restrictions.revision+1',[target,value.action==='restrict',value.reason,actor]);
-   await moderationNotice(client,target,{eventKey:`vip-restriction:${target}:${value.revision+1}`,kind:'trajectory',title:value.action==='restrict'?'Su trayectoria VIP requiere revisión':'La restricción de trayectoria fue retirada',body:value.reason+' El nivel se calcula según los requisitos vigentes.',link:'/?reputation=return'});
+   await moderationNotice(client,target,{eventKey:`vip-restriction:${target}:${value.revision+1}`,kind:'trajectory',title:value.action==='restrict'?'Su trayectoria VIP requiere revisión':'La restricción de trayectoria fue retirada',body:value.reason+' El nivel se calcula según los requisitos vigentes.',link:'/?section=profile&tab=reputation'});
   }else{
    target=value.id;const row=(await client.query('SELECT * FROM encounters WHERE id=$1 FOR UPDATE',[target])).rows[0];
    if(!row)throw new HttpError(404,'Encuentro no disponible.');if([row.user_low,row.user_high].includes(actor))throw new HttpError(403,'Otra persona debe revisar un encuentro en el que participó.');
@@ -42,7 +42,7 @@ export async function reputationAdmin(request:Request,actor:string,role:string){
    if(value.action==='restore-encounter'&&(row.status!=='invalidated'||!row.low_confirmed_at||!row.high_confirmed_at))throw new HttpError(409,'Este encuentro no puede restaurarse.');
    if(value.action==='invalidate'&&row.status!=='confirmed')throw new HttpError(409,'Solo puede invalidar un encuentro confirmado.');
    await client.query('UPDATE encounters SET status=$2,invalidation_reason=$3,reviewed_by=$4,revision=revision+1 WHERE id=$1',[target,value.action==='invalidate'?'invalidated':'confirmed',value.action==='invalidate'?value.reason:null,actor]);
-   for(const id of [row.user_low,row.user_high])await moderationNotice(client,id,{eventKey:`encounter-review:${target}:${row.revision+1}:${id}`,kind:'encounter',title:value.action==='invalidate'?'Un encuentro declarado fue invalidado':'Un encuentro declarado fue restaurado',body:value.reason+' Las reseñas y el nivel se recalcularán según las reglas vigentes.',link:'/?reputation=return'});
+   for(const id of [row.user_low,row.user_high])await moderationNotice(client,id,{eventKey:`encounter-review:${target}:${row.revision+1}:${id}`,kind:'encounter',title:value.action==='invalidate'?'Un encuentro declarado fue invalidado':'Un encuentro declarado fue restaurado',body:value.reason+' Las reseñas y el nivel se recalcularán según las reglas vigentes.',link:'/?section=profile&tab=reputation'});
   }
   await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[actor,'reputation.'+value.action,target,JSON.stringify({reason:value.reason})]);
   await client.query('COMMIT');return json({ok:true});

@@ -29,11 +29,11 @@ try{
  await db.query("INSERT INTO posts(id,author_id,media_id,caption,story,created_at,expires_at) VALUES($1,$2,$3,'QA delayed pending story',true,now()-interval '2 days',now()-interval '1 day')",[story,owner,asset]);
  assert.equal((await context.request.post(origin+'/api/auth/sign-in/email',{headers:{Origin:origin},data:{email,password}})).status(),200);
  assert.equal((await context.request.post(origin+'/api/v1/adult-consent',{headers:{Origin:origin},data:{adult:true,acceptTerms:true,version:ADULT_POLICY_VERSION}})).status(),200);
- const page=await context.newPage();await page.goto(origin+'/?wallet=return');await page.getByRole('button',{name:'Mi perfil social',exact:true}).click();
+ const page=await context.newPage();await page.goto(origin+'/?section=profile&tab=social');
  const profile=page.locator('.social-dialog');await profile.getByText('QA delayed pending story',{exact:true}).waitFor();
  const form=profile.locator('.social-composer');await form.locator('input[type=file]').setInputFiles({name:'new-profile.png',mimeType:'image/png',buffer:bytes});await form.getByRole('textbox',{name:'Descripción de la publicación',exact:true}).fill('QA new profile post');await form.getByRole('button',{name:'Publicar',exact:true}).click();await confirmDeclaration(page);
  await profile.getByText('Archivo enviado a revisión. Será visible después de aprobarse.',{exact:true}).waitFor();await assertRetained();
- await profile.getByRole('button',{name:'Cerrar perfil',exact:true}).click();await page.locator('.side-nav').getByRole('button',{name:'Descubrir',exact:true}).click();await page.getByRole('button',{name:/Momentos/}).first().click();await page.getByRole('button',{name:'Publicar',exact:true}).click();
+ await page.locator('.side-nav').getByRole('button',{name:'Descubrir',exact:true}).click();await page.getByRole('button',{name:/Momentos/}).first().click();await page.getByRole('button',{name:'Publicar',exact:true}).click();
  const composer=page.getByRole('dialog',{name:'Crea una publicación',exact:true});await composer.locator('input[type=file]').setInputFiles({name:'new-feed.png',mimeType:'image/png',buffer:bytes});await composer.getByRole('textbox',{name:'Descripción',exact:true}).fill('QA new feed post');await composer.getByRole('button',{name:'Enviar a revisión',exact:true}).click();await confirmDeclaration(page);await composer.waitFor({state:'hidden'});await assertRetained();
  assert.equal((await db.query('SELECT count(*)::int AS n FROM posts WHERE author_id=$1 AND deleted_at IS NULL',[owner])).rows[0].n,3);
  assert.equal((await context.request.delete(origin+'/api/v1/posts/'+story,{headers:{Origin:origin}})).status(),200);

@@ -12,7 +12,7 @@ export async function notifyReleasedReviews(db,limit=100,userIds=null){
    ORDER BY r.created_at,r.id LIMIT $1 FOR UPDATE OF r SKIP LOCKED`,[limit,userIds])).rows;
   for(const row of rows){
    await client.query('UPDATE reviews SET release_notified_at=now() WHERE id=$1',[row.id]);
-   await moderationNotice(client,row.owner_id,{eventKey:'review-published:'+row.id,kind:'review-published',title:'Tiene una nueva reseña publicada',body:'Una opinión moderada ya cumplió las condiciones de publicación. Puede consultarla en su perfil.',link:'/?reputation=return'});
+   await moderationNotice(client,row.owner_id,{eventKey:'review-published:'+row.id,kind:'review-published',title:'Tiene una nueva reseña publicada',body:'Una opinión moderada ya cumplió las condiciones de publicación. Puede consultarla en su perfil.',link:'/?section=profile&tab=reputation'});
   }
   await client.query('COMMIT');return rows.length;
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
@@ -30,7 +30,7 @@ export async function refreshTrajectory(db,limit=100,userIds=null){
    await client.query('INSERT INTO vip_trajectory_states(user_id,level) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET level=EXCLUDED.level,checked_at=now()',[id,progress.level]);
    if(old?.level!==progress.level&&(old||progress.level!=='none')){
     const title=progress.level==='none'?'Su reconocimiento VIP está en pausa':progress.level==='vip-plus'?'Obtuvo VIP+ por trayectoria':'Obtuvo VIP por trayectoria';
-    await moderationNotice(client,id,{eventKey:`trajectory:${id}:${randomUUID()}`,kind:'trajectory',title,body:progress.level==='none'?'Consulte su progreso y los requisitos vigentes en Reseñas y VIP.':'Su trayectoria cumple los requisitos de reseñas válidas, antigüedad y verificación. Puede consultar el detalle en su perfil.',link:'/?reputation=return'});
+    await moderationNotice(client,id,{eventKey:`trajectory:${id}:${randomUUID()}`,kind:'trajectory',title,body:progress.level==='none'?'Consulte su progreso y los requisitos vigentes en Reseñas y VIP.':'Su trayectoria cumple los requisitos de reseñas válidas, antigüedad y verificación. Puede consultar el detalle en su perfil.',link:'/?section=profile&tab=reputation'});
    }
    await client.query("UPDATE reputation_queue SET due_at=now()+interval '1 hour' WHERE user_id=$1",[id]);
   }

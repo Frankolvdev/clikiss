@@ -31,7 +31,7 @@ export async function commerceMaintenance(db,{limit=20,gateway=null,userIds=null
  for(const row of benefits){const client=await db.connect();try{
   await client.query('BEGIN');await lockWallet(client,row.user_id);
   const ended=(await client.query('UPDATE wallet_entitlements SET expiry_notified_at=now() WHERE user_id=$1 AND expires_at<=now() AND expiry_notified_at IS NULL RETURNING benefit,expires_at',[row.user_id])).rows;
-  for(const item of ended)await moderationNotice(client,row.user_id,{eventKey:`benefit-ended:${row.user_id}:${item.benefit}:${item.expires_at.toISOString()}`,kind:'wallet',title:'Terminó la vigencia de un beneficio',body:`Su beneficio ${item.benefit} terminó. No se realizó una renovación ni un cobro automático.`,link:'/?wallet=return'});
+  for(const item of ended)await moderationNotice(client,row.user_id,{eventKey:`benefit-ended:${row.user_id}:${item.benefit}:${item.expires_at.toISOString()}`,kind:'wallet',title:'Terminó la vigencia de un beneficio',body:`Su beneficio ${item.benefit} terminó. No se realizó una renovación ni un cobro automático.`,link:'/?section=wallet'});
   await client.query('COMMIT');
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}}
  await processRewards(db,limit,userIds);return orders.length;

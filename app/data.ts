@@ -26,6 +26,7 @@ export type Profile = {
 export type Message = { id: string; text: string; fromMe: boolean; time: string; createdAt?: string; readAt?:string|null };
 
 export const emptyCurrentUser = {
+  customizationTheme:null as Profile['customizationTheme'],
   gem:null as Gem|null,
   adventureAvailable: false,
   name: "", age: 18, location: "", gender: "Prefiero no decirlo",
