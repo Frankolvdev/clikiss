@@ -9,22 +9,24 @@ const columns=`u.id,u.name,u.email,u."emailVerified" AS verified,u."createdAt" A
  COALESCE(p.bio,'') AS bio,COALESCE(p.synthetic,false) AS synthetic,
  md5(concat_ws('|',u."updatedAt"::text,p.updated_at::text)) AS version`;
 
-export async function listAdminUsers(db,params){
+export async function listAdminUsers(db,params,selectionActor){
  const integer=(key,fallback,max)=>{const raw=params.get(key);return raw!==null&&/^\d+$/.test(raw)?Math.min(max,Number(raw)):fallback;};
  const draw=integer('draw',0,2147483647),start=integer('start',0,10000000);
  const requested=integer('length',25,100),length=[10,25,50,100].includes(requested)?requested:25;
  const conditions=[],values=[];
  const bind=value=>{values.push(value);return '$'+values.length;};
  const search=(params.get('search[value]')??'').trim().slice(0,254);
- if(search){const parameter=bind('%'+search.replace(/[\\%_]/g,'\\$&')+'%');conditions.push(`(u.name ILIKE ${parameter} OR u.email ILIKE ${parameter})`);}
+ if(search){const parameter=bind('%'+search.replace(/[\\%_]/g,'\\$&')+'%');conditions.push(`(u.name ILIKE ${parameter} OR u.email ILIKE ${parameter} OR u.id ILIKE ${parameter})`);}
  if(['superadmin','admin','moderator','support'].includes(params.get('role')))conditions.push('s.role='+bind(params.get('role')));
  else if(params.get('role')==='none')conditions.push('s.role IS NULL');
  if(params.get('status')==='active')conditions.push('p.suspended_at IS NULL');
  else if(params.get('status')==='suspended')conditions.push('p.suspended_at IS NOT NULL');
  if(['verified','pending'].includes(params.get('verification')))conditions.push('u."emailVerified"='+bind(params.get('verification')==='verified'));
+ if(selectionActor){conditions.push('s.role IS NULL','u.id<>'+bind(selectionActor));}
  const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
  const orderColumns=['u.name','u.email',"COALESCE(s.role,'')",'u."emailVerified"','p.suspended_at','u."createdAt"'];
- const order=orderColumns[integer('order[0][column]',5,6)]??orderColumns[5];
+ const namedOrder={id:'u.id',name:'u.name',email:'u.email',role:"COALESCE(s.role,'')",verified:'u."emailVerified"',suspended_at:'p.suspended_at',created_at:'u."createdAt"'};
+ const order=Object.hasOwn(namedOrder,params.get('sortBy'))?namedOrder[params.get('sortBy')]:orderColumns[integer('order[0][column]',5,6)]??orderColumns[5];
  const direction=params.get('order[0][dir]')==='asc'?'ASC':'DESC';
  // One snapshot keeps the counts consistent with the rows during concurrent registrations.
  const client=await db.connect();
@@ -32,12 +34,13 @@ export async function listAdminUsers(db,params){
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const total=Number((await client.query('SELECT count(*) AS count FROM "user"')).rows[0].count);
   const filtered=conditions.length?Number((await client.query('SELECT count(*) AS count '+joins+where,values)).rows[0].count):total;
-  const data=(await client.query(`SELECT ${columns} ${joins}${where} ORDER BY ${order} ${direction} NULLS LAST,u.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,length,start])).rows;
+  if(selectionActor&&filtered>500)throw new AdminUserError(400,`Hay ${filtered} cuentas eliminables. Refina la búsqueda para seleccionar como máximo 500.`);
+  const data=(await client.query(`SELECT ${columns} ${joins}${where} ORDER BY ${order} ${direction} NULLS LAST,u.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,selectionActor?500:length,selectionActor?0:start])).rows;
   await client.query('COMMIT');return {draw,recordsTotal:total,recordsFiltered:filtered,data};
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }
 
-export async function saveAdminUser(db,actorId,value,passwordHash){
+export async function saveAdminUser(db,actorId,value,passwordHash,{bulk=false}={}){
  const client=await db.connect();
  try{
   await client.query('BEGIN');
@@ -50,6 +53,7 @@ export async function saveAdminUser(db,actorId,value,passwordHash){
    if(!(await client.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE',[id])).rowCount)throw new AdminUserError(404,'La cuenta ya no existe.');
    await client.query('SELECT user_id FROM profiles WHERE user_id=$1 FOR UPDATE',[id]);
    previous=(await client.query(`SELECT ${columns} ${joins} WHERE u.id=$1`,[id])).rows[0];
+   if(bulk&&previous.role)throw new AdminUserError(403,'Las cuentas del equipo deben eliminarse individualmente.');
    if(previous.role==='superadmin'&&actor.role!=='superadmin')throw new AdminUserError(403,'Solo un superadministrador puede modificar esta cuenta.');
    if(previous.version!==value.version)throw new AdminUserError(409,'La cuenta cambió. Actualiza la tabla y vuelve a abrir el formulario.');
    if(value.action==='edit'&&previous.role&&!value.verified)throw new AdminUserError(400,'Las cuentas del equipo deben mantener su correo confirmado.','verified');

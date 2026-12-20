@@ -60,7 +60,7 @@ try{
  for(const actor of [moderator,support])assert.equal((await post(actor.context,edit)).status(),403);
  assert.equal((await post(admin.context,edit)).status(),200);assert.equal((await post(admin.context,edit)).status(),409);
  assert.equal((await db.query('SELECT name FROM profiles WHERE user_id=$1',[createdId])).rows[0].name,edit.name);
- const search=page.locator('.dt-search input');await search.fill(create.email);await page.getByRole('button',{name:`Editar a ${edit.name}`,exact:true}).waitFor();
+ const search=page.locator('.dt-search input');await search.fill(create.email);await page.getByLabel(`Acciones de ${edit.name}`,{exact:true}).click();await page.getByRole('button',{name:`Editar a ${edit.name}`,exact:true}).waitFor();
  await page.getByRole('button',{name:`Editar a ${edit.name}`,exact:true}).click();await modal.getByLabel('Nombre',{exact:true}).fill('Qa Perfil Desde Formulario');await modal.getByLabel('Motivo del cambio').fill('Edición desde el formulario');await modal.getByRole('button',{name:'Guardar cambios',exact:true}).click();await modal.waitFor({state:'hidden'});
  const target=await browser.newContext();contexts.push(target);assert.equal((await login(target,create.email)).status(),200);assert.equal((await target.request.get(origin+'/api/v1/me')).status(),200);
  const resetId=randomUUID();await db.query('INSERT INTO verification(id,identifier,value,"expiresAt","createdAt","updatedAt") VALUES($1,$2,$3,now()+interval \'1 hour\',now(),now())',[resetId,'reset-password:'+randomUUID(),createdId]);
@@ -68,7 +68,7 @@ try{
  await db.query("INSERT INTO conversations(id,user_low,user_high,kind) VALUES($1,$2,$3,'direct')",[conversationId,...pair]);
  await db.query("INSERT INTO video_calls(id,conversation_id,caller_id,callee_id,caller_client,status) VALUES($1,$2,$3,$4,$5,'active')",[callId,conversationId,member.id,createdId,randomUUID()]);
  await db.query('INSERT INTO video_call_slots(user_id,call_id) VALUES($1,$3),($2,$3)',[member.id,createdId,callId]);
- await page.getByRole('button',{name:'Cambiar contraseña de Qa Perfil Desde Formulario',exact:true}).click();await modal.getByLabel('Contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Confirmar contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Motivo del cambio').fill('Restablecimiento autorizado de prueba');await modal.getByRole('button',{name:'Guardar cambios',exact:true}).click();await modal.waitFor({state:'hidden'});
+ await page.getByLabel('Acciones de Qa Perfil Desde Formulario',{exact:true}).click();await page.getByRole('button',{name:'Cambiar contraseña de Qa Perfil Desde Formulario',exact:true}).click();await modal.getByLabel('Contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Confirmar contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Motivo del cambio').fill('Restablecimiento autorizado de prueba');await modal.getByRole('button',{name:'Guardar cambios',exact:true}).click();await modal.waitFor({state:'hidden'});
  assert.equal((await target.request.get(origin+'/api/v1/me')).status(),401);assert.equal((await db.query('SELECT 1 FROM verification WHERE id=$1',[resetId])).rowCount,0);
  assert.equal((await db.query('SELECT status FROM video_calls WHERE id=$1',[callId])).rows[0].status,'ended');assert.equal((await db.query('SELECT 1 FROM video_call_slots WHERE call_id=$1',[callId])).rowCount,0);
  const fresh=await browser.newContext();contexts.push(fresh);assert.equal((await login(fresh,create.email,password)).status(),401);assert.equal((await login(fresh,create.email,replacement)).status(),200);
@@ -83,7 +83,7 @@ try{
  const own=(await list(admin.context)).data.find(u=>u.id===admin.id);
  assert.equal((await post(admin.context,{...own,userId:own.id,action:'edit',verified:false,reason:'Comprobar protección del equipo'})).status(),400);
  const audits=(await db.query('SELECT details FROM audit_events WHERE actor_id=$1',[admin.id])).rows;assert(audits.length>=5);assert(!JSON.stringify(audits).includes(password));assert(!JSON.stringify(audits).includes(replacement));assert(!JSON.stringify(audits).includes(persisted));
- await page.locator('.dt-scroll-body').evaluate(el=>el.scrollLeft=0);await page.screenshot({path:'.data/qa/admin-users/desktop.png',fullPage:true});
+ await page.locator('.users-table').waitFor();await page.screenshot({path:'.data/qa/admin-users/desktop.png',fullPage:true});
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'.data/qa/admin-users/mobile.png',fullPage:true});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile page overflows');
  await page.getByRole('button',{name:'Registrar usuario',exact:true}).click();await modal.getByLabel('Nombre',{exact:true}).waitFor();await centered(modal);await page.screenshot({path:'.data/qa/admin-users/mobile-form.png'});await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
  const current=(await list(admin.context)).data.find(user=>user.id===createdId);
@@ -100,10 +100,11 @@ try{
  await db.query('INSERT INTO reviews(id,invitation_id,body,stars) VALUES($1,$2,\'Reseña de prueba\',5)',[reviewId,invitationId]);
  await db.query('INSERT INTO reports(id,reporter_id,target_user_id,post_id,review_id) VALUES($1,$2,$3,$4,$5)',[randomUUID(),member.id,createdId,postId,reviewId]);
  const oldAuditId=(await db.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,\'qa.delete-fixture\',$2) RETURNING id',[createdId,member.id])).rows[0].id;
- await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Actualizar',exact:true}).click();
- await page.getByRole('button',{name:'Eliminar a Qa Perfil Desde Formulario',exact:true}).click();await centered(modal);
+ await page.setViewportSize({width:1440,height:1000});const refreshedUsers=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/admin/user-management'&&response.request().method()==='GET'&&response.status()===200);await page.getByRole('button',{name:'Actualizar',exact:true}).click();await refreshedUsers;
+ await page.locator('.admin-users').waitFor();await page.waitForFunction(()=>document.querySelector('.admin-users')?.getAttribute('aria-busy')==='false');
+ await page.getByLabel('Acciones de Qa Perfil Desde Formulario',{exact:true}).click();await page.getByRole('button',{name:'Eliminar a Qa Perfil Desde Formulario',exact:true}).click();await centered(modal);
  await modal.getByRole('button',{name:'Cancelar',exact:true}).click();assert.equal((await db.query('SELECT 1 FROM "user" WHERE id=$1',[createdId])).rowCount,1);
- await page.getByRole('button',{name:'Eliminar a Qa Perfil Desde Formulario',exact:true}).click();await page.setViewportSize({width:390,height:844});await centered(modal);
+ await page.getByLabel('Acciones de Qa Perfil Desde Formulario',{exact:true}).click();await page.getByRole('button',{name:'Eliminar a Qa Perfil Desde Formulario',exact:true}).click();await page.setViewportSize({width:390,height:844});await centered(modal);
  await modal.getByLabel('Correo para confirmar').fill(create.email);await modal.getByLabel('Motivo del cambio').fill(deletion.reason);await page.screenshot({path:'.data/qa/admin-users/delete-mobile.png'});
  await modal.getByRole('button',{name:'Eliminar definitivamente',exact:true}).click();await modal.waitFor({state:'hidden'});
  for(const [table,column] of [['user','id'],['account','userId'],['session','userId'],['profiles','user_id'],['media_assets','owner_id'],['posts','author_id']])assert.equal((await db.query(`SELECT 1 FROM "${table}" WHERE "${column}"=$1`,[createdId])).rowCount,0);
@@ -111,13 +112,13 @@ try{
  assert.equal((await db.query('SELECT actor_id FROM audit_events WHERE id=$1',[oldAuditId])).rows[0].actor_id,null);
  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE actor_id=$1 AND target_id=$2 AND action='user.delete'",[admin.id,createdId])).rowCount,1);
  assert.equal((await db.query('SELECT 1 FROM "user" WHERE id=$1',[member.id])).rowCount,1);
- await page.setViewportSize({width:1440,height:1000});await search.fill(member.email);await page.getByRole('button',{name:'Suspender cuenta',exact:true}).click();await centered(page.locator('.admin-confirm form'));await page.locator('.admin-confirm').getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.setViewportSize({width:1440,height:1000});await search.fill(member.email);await page.getByText(member.email,{exact:true}).waitFor();await page.locator('.user-actions-menu summary').first().click();await page.getByRole('button',{name:'Suspender cuenta',exact:true}).click();await centered(page.locator('.admin-confirm form'));await page.locator('.admin-confirm').getByRole('button',{name:'Cancelar',exact:true}).click();
  assert.deepEqual(diagnostics,[]);
  // Revoked privileges must also be checked inside the transaction.
  await db.query("UPDATE staff_roles SET role='support' WHERE user_id=$1",[admin.id]);assert.equal((await post(admin.context,create)).status(),403);
  await db.query("UPDATE staff_roles SET role='admin' WHERE user_id=$1",[admin.id]);
  await page.setViewportSize({width:1440,height:1000});await search.fill(admin.email);
- await page.getByRole('button',{name:'Cambiar contraseña de Qa Admin',exact:true}).click();await modal.getByLabel('Contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Confirmar contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Motivo del cambio').fill('Cambio de contraseña del propio administrador');await modal.getByRole('button',{name:'Guardar cambios',exact:true}).click();await modal.waitFor({state:'hidden'});
+ await page.getByLabel('Acciones de Qa Admin',{exact:true}).click();await page.getByRole('button',{name:'Cambiar contraseña de Qa Admin',exact:true}).click();await modal.getByLabel('Contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Confirmar contraseña',{exact:true}).fill(replacement);await modal.getByLabel('Motivo del cambio').fill('Cambio de contraseña del propio administrador');await modal.getByRole('button',{name:'Guardar cambios',exact:true}).click();await modal.waitFor({state:'hidden'});
  await page.getByRole('heading',{name:'Qué gusto verte.',exact:true}).waitFor();assert.equal((await admin.context.request.get(origin+'/api/v1/admin/overview')).status(),401);
  console.log('Usuarios OK: DataTables, alta y edición por formulario, validadores, permisos, CSRF, duplicados, concurrencia, filtros/ordenación, hash de contraseña, cierre de sesiones, recuperación, auditoría y móvil.');
 }catch(error){console.log(JSON.stringify({diagnostics}));for(const context of contexts)for(const page of context.pages())console.log(await page.locator('.admin-error,.admin-gate').allTextContents().catch(()=>[]));throw error;}

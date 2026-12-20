@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {ShieldCheck,X} from 'lucide-react';
 import {api} from './api-client';
 import GemArt from './gem-art';
-import GemSelector,{GemBadge} from './gem-selector';
+import GemSelector from './gem-selector';
 import {gemDetails,type Gem} from '../shared/gems';
 import type {ChatEvent} from './use-realtime';
 
@@ -40,13 +40,13 @@ export default function GemPreference({showCard=true}:{showCard?:boolean}){
   catch{if(mounted.current)setError('No pudimos guardar su gema. Revise la conexión e inténtelo de nuevo.');}
   finally{clearTimeout(timeout);saving.current=false;if(mounted.current)setBusy(false);}
  }
- return <>{showCard&&<section className="gem-preference" aria-labelledby="gem-preference-title" aria-busy={busy}><div className="gem-preference-heading"><span className="gem-emblem"><GemArt gem={state?.gem??'diamond'} size="hero"/></span><div><span className="gem-eyebrow">SU INTENCIÓN, A SU MANERA</span><h2 id="gem-preference-title">Mi gema actual</h2></div>{state?.gem&&<GemBadge gem={state.gem}/>}</div>
+ return <>{showCard&&<section className="gem-preference" aria-labelledby="gem-preference-title" aria-busy={busy}><div className="gem-preference-heading"><span className="gem-preference-portrait" aria-hidden="true">{state?.gem?<GemArt gem={state.gem} size="hero"/>:<span className="gem-empty-art">✦</span>}</span><div className="gem-preference-copy"><span className="gem-eyebrow">MI GEMA ACTUAL</span><h2 id="gem-preference-title">{gemDetails(state?.gem)?.name??'Elija su gema'}</h2><span className="gem-current-tagline">{gemDetails(state?.gem)?.tagline??'Su intención, a su manera'}</span></div>{state&&<button className="gem-edit-button" type="button" onClick={open}>{state.gem?'Cambiar gema':'Elegir mi gema'}</button>}</div>
  {state?<><p>{gemDetails(state.gem)?.description??'Elija qué busca en esta etapa. Puede cambiar de intención cuando quiera.'}</p>{state.gem==='tiger-eye'&&<p className="gem-availability" role="status">{state.available?'Disponible en Aventura · Puede recibir mensajes directos sin esperar un match.':'Pendiente de verificación · Su preferencia está guardada; todavía no está disponible en Aventura.'}</p>}
- <button className="gem-edit-button" type="button" onClick={open}>{state.gem?'Cambiar gema':'Elegir mi gema'}</button>
  {state.gem==='tiger-eye'&&!state.verified&&<div className="gem-verification-note"><ShieldCheck size={20}/><p>Para aparecer en Aventura verificamos su identidad y mayoría de edad.</p><button type="button" disabled={busy} onClick={()=>window.dispatchEvent(new Event('clikiss-open-verification'))}>Ir a verificar</button></div>}</>:!error&&<p role="status">Consultando su gema…</p>}
  {notice&&<p role="status">{notice}</p>}{error&&!editing&&<div role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={()=>void refresh()}>Reintentar consulta</button></div>}</section>}
  <dialog ref={dialog} className="gem-dialog" aria-labelledby="gem-dialog-title" aria-describedby="gem-dialog-description" onCancel={event=>{event.preventDefault();if(!saving.current)setEditing(false);}} onClick={event=>{if(event.target===event.currentTarget&&!saving.current)setEditing(false);}}>
  {editing&&<><header className="gem-dialog-header"><div><span className="gem-eyebrow">SU INTENCIÓN PUEDE CAMBIAR</span><h2 id="gem-dialog-title">Elija su gema actual</h2></div><button type="button" className="gem-dialog-close" disabled={busy} aria-label="Cerrar selector de gemas" onClick={()=>setEditing(false)}><X size={21}/></button></header><p id="gem-dialog-description">¿Qué le gustaría encontrar ahora? Cambiar su gema es gratis.</p>
+ {state?.gem&&<div className="gem-dialog-current"><GemArt gem={state.gem} size="large"/><span><small>Su gema actual</small><strong>{gemDetails(state.gem)?.name}</strong></span></div>}
  <form noValidate onSubmit={event=>{event.preventDefault();void save();}} aria-busy={busy}>
  {state?<><GemSelector value={draft} onChange={setDraft} disabled={busy}/>{state.gem==='tiger-eye'&&draft&&draft!=='tiger-eye'&&<p className="gem-dialog-note">Al guardar otra gema dejará de estar disponible en Aventura. Sus conversaciones se conservan.</p>}{draft==='tiger-eye'&&!state.verified&&<div className="gem-verification-note"><ShieldCheck size={20}/><p>Su elección se guardará. Para activar Aventura debe completar la verificación de identidad y mayoría de edad.</p></div>}</>:!error&&<p role="status">Consultando su gema…</p>}
  {error&&<div role="alert"><p>{error}</p>{!state&&<button type="button" onClick={()=>void refresh()}>Reintentar consulta</button>}</div>}

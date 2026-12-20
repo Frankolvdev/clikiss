@@ -33,7 +33,7 @@ try{
  const order=await post('v1/'+endpoint,{action:'create',packageId:'centenarios-100',requestKey:randomUUID()});assert.equal(order.status(),200,await order.text());result.orderCreated=true;
  const page=await context.newPage();await page.goto(qa.origin+(walletMode?'/?wallet=return':'/admin?section=settings'));
  if(walletMode)await page.getByRole('button',{name:'Recargar saldo de prueba',exact:true}).click();
- const checkout=page.locator('.paypal-sandbox-test');await checkout.getByRole('heading',{name:'Probar Expanded Checkout'}).waitFor();
+ const checkout=page.locator('.paypal-sandbox-test');await checkout.getByRole('heading',{name:walletMode?'Añadir centenarios':'Probar Expanded Checkout'}).waitFor();
  await checkout.getByRole('button',{name:'Pagar con tarjeta de prueba'}).waitFor({state:'visible',timeout:60000}).catch(async()=>{throw Error('Card fields unavailable: '+await checkout.innerText());});
  const fields=checkout.locator('.paypal-card-field');
  for(let index=0;index<3;index++)await fields.nth(index).frameLocator('iframe').locator('input').first().waitFor({timeout:30000});

@@ -33,7 +33,7 @@ try{
  // chunk through the same connection (advisory locks are reentrant per session).
  lock=await db.connect();await lock.query('SELECT pg_advisory_lock(73190215)');
  const row=page.getByRole('row').filter({hasText:label});await row.getByRole('button',{name:'Eliminar lote',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Eliminar este lote'});await dialog.waitFor();
- const accepted=page.waitForResponse(r=>r.url().endsWith('/api/v1/admin/test-users')&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Eliminar',exact:true}).click();await dialog.locator('.admin-loading').waitFor();assert.equal((await accepted).status(),202);await dialog.waitFor({state:'hidden'});await row.getByText('Eliminando cuentas',{exact:true}).waitFor();
+ const accepted=page.waitForResponse(r=>r.url().endsWith('/api/v1/admin/test-users')&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Eliminar',exact:true}).click();await dialog.locator('.admin-loading').waitFor();assert.equal((await accepted).status(),202);await dialog.waitFor({state:'hidden'});await row.getByRole('button',{name:/Ver detalles/}).click();await page.locator('.admin-row-details').getByText('Eliminando cuentas',{exact:true}).waitFor();
  assert.equal((await db.query('SELECT deletion_total FROM test_batches WHERE id=$1',[batch])).rows[0].deletion_total,25);
  const isolatedClient={query:lock.query.bind(lock),release(){}};await processTestBatch({connect:async()=>isolatedClient},{creationEnabled:false});
  assert.equal((await db.query('SELECT count(*)::int AS n FROM test_accounts WHERE batch_id=$1',[batch])).rows[0].n,5);

@@ -11,3 +11,19 @@
 .admin-review-checkbox{display:flex!important;align-items:flex-start;gap:12px;line-height:1.6}.admin-review-checkbox input{width:18px!important;height:18px!important;flex:0 0 18px;margin-top:3px}.admin-workspace .user-danger,.admin-confirm .user-danger{color:#ff9daf;border-color:#ff9daf55;background:#ae173022}
 
 .admin-confirm form>.review-reason,.identity-review-dialog .review-reason{display:grid;gap:14px;min-width:0}.review-reason fieldset{min-width:0;margin:0;padding:12px;border:1px solid #ffffff20;border-radius:12px}.review-reason legend{padding:0 6px;font-size:12px;color:#edcf96}.review-reason .admin-actions{display:grid;gap:8px}.review-reason .admin-actions button{white-space:normal;text-align:left;justify-content:flex-start;line-height:1.5;padding:10px 12px;max-width:100%;height:auto}.review-reason small{color:#b6aab5;font-size:12px;line-height:1.5}
+.admin-workspace{max-width:none;min-width:0}
+.admin-table-panel{width:100%;box-sizing:border-box}
+.admin-data-table.admin-responsive-table{width:100%;min-width:0;table-layout:fixed}
+.admin-responsive-table th,.admin-responsive-table td{overflow-wrap:anywhere;word-break:normal;white-space:normal;min-width:0}
+.admin-responsive-table .admin-expand-cell{width:42px;padding:10px 5px}
+.admin-responsive-table .admin-actions-cell{width:clamp(110px,24%,240px)}
+.admin-responsive-table .admin-actions{flex-wrap:wrap;gap:7px}
+.admin-responsive-table button{white-space:normal;max-width:100%;line-height:1.4}
+.admin-responsive-table .admin-row-expand{min-width:30px;width:30px;height:32px;min-height:32px;padding:5px;border:1px solid #d4b16b40;border-radius:8px;background:#d4b16b0b;color:#e4c58d}
+.admin-row-expand[aria-expanded=true] svg{transform:rotate(180deg)}
+.admin-record-id{font-size:11px;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-detail-row>td{padding:18px!important;background:#d4b16b05}
+.admin-row-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:18px;margin:0}
+.admin-row-details>div{min-width:0}.admin-row-details dt{font-size:11px;color:#d4b16b;margin-bottom:8px}.admin-row-details dd{font-size:13px;margin:0;overflow-wrap:anywhere;color:#d1c5d0}.admin-row-details dd p{margin:0;line-height:1.6}
+@media(max-width:600px){.admin-responsive-table .admin-expand-cell{width:34px}.admin-responsive-table .admin-actions-cell{width:105px}.admin-responsive-table th,.admin-responsive-table td{padding:12px 7px;font-size:11px}.admin-responsive-table .admin-actions{flex-direction:column;align-items:stretch}.admin-responsive-table .admin-actions button{font-size:11px;padding:7px}.admin-responsive-table .admin-record-id{font-size:9px}}
+.admin-responsive-table progress{width:100%;min-width:0;max-width:100%}

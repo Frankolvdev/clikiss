@@ -3,7 +3,7 @@
 import {normalizePersonName} from "../shared/person-name.mjs";
 import { useEffect, useState, useCallback, useRef, type FormEvent } from "react";
 import {
-  ArrowRight, Bell, Check, ChevronDown, Compass, Heart, HeartHandshake,
+  ArrowRight, Bell, Check, ChevronDown, Coins, Compass, Heart, HeartHandshake,
   LogIn, MapPin, MessageCircle, Search, Send, Settings2, ShieldCheck,
   Sparkles, UserRound, UserRoundPlus, X,
 } from "lucide-react";
@@ -17,7 +17,7 @@ import LegalNavigation from './legal-navigation';
 import GemPreference from './gem-preference';
 import ReputationPanel,{VipBadge,VisibilityBadge} from './reputation-panel';
 import CentenarioWallet,{AdvancedDiscoveryFilters} from './centenario-wallet';
-import {GemBadge,GemFilter} from './gem-selector';
+import {CurrentGemSummary,GemBadge,GemFilter} from './gem-selector';
 import type {Gem} from '../shared/gems';
 import {ensurePublicationAccess} from './publication-access';
 import './publication-access.css';
@@ -308,9 +308,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
         <aside className="sidebar">
           <a className="sidebar-brand" href="#inicio" aria-label="CliKiss, inicio" onClick={(event) => { event.preventDefault(); setSection("discover"); }}><BrandLogo /></a>
           <div className="sidebar-profile"><SidebarAvatar key={currentUser.image || "initial"} image={user ? currentUser.image : undefined} name={user ? (currentUser.name || user.user_metadata.display_name || user.user_metadata.full_name || user.email) : undefined}/><div className="sidebar-user-copy"><strong>{user ? (user.user_metadata.display_name ?? user.user_metadata.full_name ?? "Tu cuenta") : "Tu próxima conexión"}</strong><span>{user ? "Tu espacio personal" : "Explora y encuentra tu chispa"}</span></div></div>
-          {canUseAccount&&<button type="button" className="sidebar-gem-button" onClick={()=>window.dispatchEvent(new Event('clikiss-open-gem'))}><span>Mi gema actual</span><span><GemBadge gem={currentUser.gem}/><strong>{currentUser.gem?'Cambiar gema':'Elegir gema'}</strong></span></button>}
-          <span className="sidebar-label">MENÚ</span>
-          {canUseAccount&&<button type="button" className="sidebar-gem-button" onClick={()=>window.dispatchEvent(new Event('clikiss-open-wallet'))}>Mis centenarios</button>}
+          {canUseAccount&&<div className="sidebar-shortcuts"><button type="button" className="sidebar-gem-button sidebar-gem-choice" onClick={()=>window.dispatchEvent(new Event('clikiss-open-gem'))}><CurrentGemSummary gem={currentUser.gem} compact/><span className="sidebar-gem-action">{currentUser.gem?'Cambiar gema':'Elegir gema'} <ArrowRight size={14}/></span></button><button type="button" className="sidebar-centenarios" aria-label="Mis centenarios" onClick={()=>window.dispatchEvent(new Event('clikiss-open-wallet'))}><span className="sidebar-coin-icon" aria-hidden="true"><Coins size={24} strokeWidth={1.7}/></span><span className="sidebar-wallet-copy"><strong>Mis centenarios</strong><small>Beneficios a su medida</small></span><ArrowRight className="sidebar-wallet-arrow" size={16} aria-hidden="true"/></button></div>}
           <nav className="side-nav" aria-label="Navegación principal">
             {navItems.map(({ id, label, icon: Icon, badge }) => <button key={id} type="button" className={`nav-item ${section === id ? "active" : ""} ${!user && id !== "discover" ? "account-required" : ""}`} onClick={() => navigate(id)}><Icon size={19} /><span>{label}</span>{badge ? <span className="nav-badge">{badge}</span> : null}</button>)}
           </nav>
@@ -327,7 +325,7 @@ function CliKissContent({onContentReady}:{onContentReady:()=>void}) {
               <button type="button" className={`experience-card experience-adventure ${experience === "adventure" ? "selected adventure" : ""}`} aria-pressed={experience === "adventure"} onClick={() => setExperience("adventure")}><Sparkles size={19} /><span><strong>Aventura</strong><small>Encuentros casuales, a tu ritmo</small></span></button>
               <button type="button" className={`experience-card experience-moments ${experience === "feed" ? "selected" : ""}`} aria-pressed={experience === "feed"} onClick={() => setExperience("feed")}><Compass size={19} /><span><strong>Momentos</strong><small>Historias y publicaciones</small></span></button>
             </div>
-            {canUseAccount&&<button type="button" className="gem-quick-access" onClick={()=>window.dispatchEvent(new Event('clikiss-open-gem'))}><span><strong>Mi gema actual</strong>{currentUser.gem?<GemBadge gem={currentUser.gem}/>:<small>Elija lo que busca en esta etapa</small>}</span><span className="gem-quick-action">{currentUser.gem?'Cambiar gema':'Elegir mi gema'} <ArrowRight size={16}/></span></button>}
+            {canUseAccount&&<button type="button" className="gem-quick-access" onClick={()=>window.dispatchEvent(new Event('clikiss-open-gem'))}><CurrentGemSummary gem={currentUser.gem}/><span className="gem-quick-action">{currentUser.gem?'Cambiar gema':'Elegir mi gema'} <ArrowRight size={16}/></span></button>}
             {!user && <div className="guest-invitation"><div><strong>Explora a tu ritmo. Conecta cuando quieras.</strong><p>Crea tu cuenta para conversar, guardar tus favoritos y compartir momentos.</p></div><button type="button" onClick={() => openAuth("register")}>Crear mi cuenta <ArrowRight size={16} /></button></div>}
             {canUseAccount&&currentUser.gem===null&&<div className="guest-invitation"><div><strong>¿Qué busca en esta etapa?</strong><p>Elija su gema gratis desde su perfil. Puede cambiarla cuando quiera.</p></div><button type="button" onClick={()=>setSection('profile')}>Elegir mi gema <ArrowRight size={16}/></button></div>}
             {discoveryProfiles.length===0&&directoryStatus!=="ready"?<div className="directory-loading" role={directoryStatus==="error"?"alert":"status"}>{directoryStatus==="loading"&&<i className="directory-loading-indicator" aria-hidden="true"/>}<p>{directoryStatus==="loading"?"Estamos cargando los perfiles…":"No pudimos cargar los perfiles. Puedes volver a intentarlo sin recargar la página."}</p><button type="button" onClick={refreshDirectory}>{directoryStatus==="loading"?"Reintentar ahora":"Volver a intentar"}</button></div>:experience === "feed" ? <SocialFeed people={[...(user ? [{ id: "me", name: currentUser.name, image: "" }] : []), ...availableProfiles]} onOpen={openSocialProfile} /> : <>

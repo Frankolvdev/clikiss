@@ -54,6 +54,7 @@
     "test:notifications:realtime": "node scripts/test-notification-realtime.mjs",
     "test:platform-brand": "node --test scripts/platform-brand.test.mjs",
     "test:admin:experience": "node scripts/test-admin-experience.mjs",
+    "test:admin:responsive": "node scripts/test-admin-responsive-users.mjs",
     "test:admin-users": "node scripts/test-admin-users.mjs",
     "test:load": "node scripts/load-smoke.mjs",
     "test:folders": "node scripts/test-folder-population.mjs",
@@ -65,6 +66,7 @@
     "test:social-playback": "node scripts/test-social-playback.mjs",
     "test:portrait-photos": "node scripts/test-portrait-photos.mjs",
     "test:stage3": "node --test scripts/centenario-wallet.test.mjs && node scripts/test-stage3.mjs",
+    "test:wallet:experience": "node scripts/test-wallet-experience.mjs",
     "test:paypal:wallet": "node scripts/test-paypal-live-sandbox.mjs --wallet",
     "commerce:preflight": "node scripts/commerce-preflight.mjs",
     "test:stage4": "node --test scripts/visibility.test.mjs scripts/centenario-wallet.test.mjs && node scripts/test-stage4.mjs"
@@ -75,6 +77,7 @@
     "better-auth": "^1.7.11",
     "datatables.net-dt": "^3.1.5",
     "datatables.net-react": "^2.0.0",
+    "datatables.net-responsive-dt": "^4.1.1",
     "ffmpeg-static": "^5.3.0",
     "lucide-react": "^1.56.0",
     "next": "16.4.6",

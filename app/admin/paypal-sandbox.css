@@ -1,2 +1,45 @@
-.paypal-sandbox-test{display:grid;gap:14px;border-top:1px solid #ffffff22;padding-top:20px;margin-top:24px}.paypal-sandbox-test label{display:grid;gap:9px;font-size:13px}.paypal-sandbox-test select,.paypal-sandbox-test input{font:inherit;padding:11px;border:1px solid #ffffff22;border-radius:9px;background:#151218;color:#e9dfeb;min-width:0;width:100%}.paypal-card-field{height:52px;min-height:52px;background:#151218;border:1px solid #ffffff28;border-radius:10px;overflow:hidden}.paypal-card-field>*{display:block;height:100%;min-height:0;width:100%}.paypal-card-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.paypal-wallet-mount{max-width:360px}.paypal-wallet-mount[aria-disabled=true]{opacity:.5;pointer-events:none}.paypal-sandbox-test [role=alert]{color:#ff9daf}.paypal-sandbox-test [role=status]{color:#b2d9bf}.paypal-sandbox-test a{color:#e9c88f;text-decoration:underline}.payment-test-history{margin:16px 0}.payment-test-history td{font-size:12px}@media(max-width:600px){.paypal-card-row{grid-template-columns:1fr}}
-.commerce-terms-check{display:flex!important;align-items:flex-start;gap:10px!important;font-size:13px;line-height:1.6;margin:14px 0}.commerce-terms-check input[type=checkbox]{width:17px!important;min-width:17px!important;height:17px!important;padding:0!important;margin:3px 0 0;accent-color:#dcba80}.commerce-terms-check a{color:#ebce97;text-decoration:underline}
+﻿.paypal-sandbox-test{display:grid;gap:18px;min-width:0;border-top:1px solid #ffffff22;padding-top:24px;margin-top:24px}
+.paypal-customer-checkout{width:100%;max-width:560px;box-sizing:border-box;margin:0 auto;padding:26px;border:1px solid #d9b77940;border-radius:22px;background:linear-gradient(155deg,#2a202a,#19151d);box-shadow:0 12px 35px #0002}
+.paypal-checkout-heading{display:flex;align-items:center;gap:13px}
+.paypal-checkout-icon{display:grid;place-items:center;flex-shrink:0;width:46px;height:46px;border:1px solid #d9b77944;border-radius:14px;background:#d9b77912;color:#e8c98c}
+.paypal-checkout-heading h3{margin:5px 0 0!important;font-size:23px}
+.paypal-sandbox-test .paypal-checkout-intro{margin:0;line-height:1.6}
+.paypal-sandbox-test .paypal-test-note{margin:0;padding:10px 12px;border-radius:9px;background:#e4c17f0a;border:1px solid #e4c17f22;color:#e4cb9c;font-size:11px;line-height:1.6}
+.paypal-sandbox-test label{display:grid;gap:9px;min-width:0;font-size:13px}
+.paypal-sandbox-test select,.paypal-sandbox-test input:not([type=checkbox]):not([type=radio]){font:inherit;font-size:16px;box-sizing:border-box;padding:13px 14px;border:1px solid #ffffff28;border-radius:12px;background:#151218;color:#e9dfeb;min-width:0;max-width:100%;width:100%;height:52px}
+.paypal-packages{padding:0;margin:0;border:0;min-width:0}
+.paypal-packages legend{font-size:14px;font-weight:650;margin-bottom:12px;color:#f0e1ef}
+.paypal-package-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.paypal-sandbox-test .paypal-package{position:relative;display:grid;gap:4px;text-align:center;padding:15px 10px;background:#ffffff03;border:1px solid #ffffff1c;border-radius:13px;cursor:pointer}
+.paypal-sandbox-test .paypal-package.is-selected{border-color:#e2c181;background:#e2c18113;box-shadow:inset 0 0 0 1px #e2c18155}
+.paypal-sandbox-test .paypal-package input[type=radio]{position:absolute;width:1px!important;min-width:1px!important;height:1px!important;min-height:0!important;opacity:0;margin:0;padding:0;inset:8px auto auto 8px}
+.paypal-package:has(input:focus-visible){outline:2px solid #edce91;outline-offset:3px}
+.paypal-packages:disabled .paypal-package{opacity:.55;cursor:progress}
+.paypal-package strong{font-size:25px;color:#f1d79f;line-height:1.2}
+.paypal-package span{font-size:11px;color:#bfb0c2}
+.paypal-package b{font-size:13px;margin-top:8px;font-weight:600;color:#eee0eb}
+.paypal-order-total{display:flex;justify-content:space-between;gap:15px;padding:17px 0;border-block:1px solid #ffffff17}
+.paypal-order-total>span{display:grid;gap:6px;font-size:11px;color:#c6b5c7}
+.paypal-order-total>span:last-child{text-align:right}
+.paypal-order-total strong{font-size:16px;font-weight:650;color:#f1d9a7}
+.paypal-payment-title{font-size:14px;margin:0;color:#f0e1ef}
+.paypal-card-form:not([hidden]){display:grid;gap:16px;min-width:0}
+.paypal-card-form h4{display:flex;align-items:center;gap:9px;margin:0;color:#e7d6e4;font-size:13px;font-weight:500}
+.paypal-card-field{height:56px;min-height:56px;box-sizing:border-box;padding:0 14px;background:#151218;border:1px solid #ffffff28;border-radius:12px;overflow:visible;min-width:0}
+.paypal-card-field>*{display:block;height:100%;min-height:0;width:100%;border:0}
+.paypal-card-field:focus-within{border-color:#e4c17f;box-shadow:0 0 0 3px #e4c17f18}
+.paypal-card-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.paypal-wallet-mount{width:100%;max-width:100%;min-width:0}
+.paypal-wallet-mount[aria-disabled=true]{opacity:.5;pointer-events:none}
+.paypal-wallet-mount>paypal-button{display:block;width:100%}
+.paypal-method-divider{display:flex;align-items:center;gap:12px;color:#b9a9b9;font-size:11px}
+.paypal-method-divider::before,.paypal-method-divider::after{content:'';flex:1;height:1px;background:#ffffff17}
+.paypal-sandbox-test .paypal-pay-card{width:100%;min-height:48px;border:1px solid #dfbd79;background:linear-gradient(120deg,#e9cb90,#d6ae64);color:#21191b;font-size:13px;font-weight:700;border-radius:12px;white-space:normal;line-height:1.5;padding:12px}
+.paypal-sandbox-test .paypal-privacy{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px;font-size:10px;line-height:1.6;margin:0;text-align:center;color:#ae9dae}
+.paypal-sandbox-test [role=alert]{color:#ff9daf}.paypal-sandbox-test [role=status]{color:#b2d9bf}.paypal-sandbox-test a{color:#e9c88f;text-decoration:underline}
+.payment-test-history{margin:16px 0}.payment-test-history td{font-size:12px}
+.commerce-terms-check{display:flex!important;align-items:flex-start;gap:10px!important;font-size:12px!important;line-height:1.6;margin:0}
+.commerce-terms-check input[type=checkbox]{width:17px!important;min-width:17px!important;height:17px!important;padding:0!important;margin:3px 0 0;accent-color:#dcba80}
+.commerce-terms-check a{color:#ebce97;text-decoration:underline}
+@media(max-width:600px){.paypal-customer-checkout{padding:20px 16px;border-radius:17px}.paypal-checkout-heading h3{font-size:21px}.paypal-card-row{gap:10px}.paypal-order-total{gap:10px}.paypal-order-total strong{font-size:14px}}
+@media(max-width:360px){.paypal-card-row{grid-template-columns:1fr}.paypal-package strong{font-size:22px}.paypal-package b{font-size:11px}}

@@ -1,5 +1,4 @@
 .app-splash{position:fixed;inset:0;z-index:3000;isolation:isolate;display:grid;place-items:center;overflow:hidden;box-sizing:border-box;padding:32px;background:#080608;color:#f8ede8;font-family:var(--font-site);animation:splash-dismiss var(--splash-duration) ease-out forwards;animation-duration:var(--splash-duration)!important;animation-iteration-count:1!important}
-.app-splash::before{content:"";position:absolute;inset:14px;border:1px solid #e9be7912;border-radius:24px;pointer-events:none}
 .splash-ambience{position:absolute;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse at 50% 44%,#6a12232e,transparent 62%)}
 .splash-ambience i{position:absolute;display:block;border-radius:50%;filter:blur(65px);opacity:.38;animation:splash-drift 6s ease-in-out infinite alternate}
 .splash-ambience i:first-child{width:min(500px,95vw);height:min(500px,95vw);top:0;left:calc(50% - 420px);background:#8f0b35}
@@ -16,5 +15,5 @@
 /* CSS also releases the overlay if hydration or a JavaScript chunk is delayed. */
 @keyframes splash-dismiss{0%,85%{opacity:1;visibility:visible;pointer-events:auto}100%{opacity:0;visibility:hidden;pointer-events:none}}
 @keyframes splash-orbit{to{transform:rotate(360deg)}}@keyframes splash-drift{to{transform:translate(30px,25px) scale(1.1)}}@keyframes splash-dot{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
-@media(max-width:640px){.app-splash::before{inset:10px;border-radius:20px}.splash-brand{width:min(300px,76vw,65svh)}}
+@media(max-width:640px){.splash-brand{width:min(300px,76vw,65svh)}}
 @media(prefers-reduced-motion:reduce){.app-splash{animation-timing-function:steps(1,end)}.splash-ambience i,.splash-orbit i,.splash-dots i{animation:none}.splash-dots i{opacity:.8}}
