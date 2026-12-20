@@ -1,9 +1,9 @@
 import type { SocialPost, SocialComment } from "./social-store";
 
 export type FeedFilter = "all" | "photo" | "video" | "saved";
-export type FeedCursor = { createdAt: number; id: string };
+export type FeedCursor = { createdAt: number; id: string; cursorAt?:string };
 export type FeedItem = { profileId: string; post: SocialPost; avatar?: Blob; person?: {id:string;name:string;image:string;avatarVideo?:string} };
-export type FeedPage = { items: FeedItem[]; nextCursor: FeedCursor | null };
+export type FeedPage = { items: FeedItem[]; nextCursor: FeedCursor | null; refreshAfterMs?:number|null };
 export type PostCommand = { type: "like" | "save"; value: boolean } | { type: "add-comment"; comment: SocialComment } | { type: "delete-comment"; commentId: string };
 
 export function applyPostCommand(post: SocialPost, command: PostCommand, userId: string): SocialPost {

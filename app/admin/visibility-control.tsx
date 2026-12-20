@@ -1,0 +1,11 @@
+'use client';
+import {useState} from 'react';
+import {send} from '../api-client';
+type Settings={enabled:boolean;boostExtra:number;freePercent:number;rotationMinutes:number;revision:number};
+export default function VisibilityControl({value,onSaved}:{value:Settings;onSaved:()=>Promise<void>}){
+ const [settings,setSettings]=useState(value),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ return <section className="registration-settings"><h2>Distribución de visibilidad</h2><p>Se aplica el mayor beneficio vigente. VIP recibe la mitad del refuerzo adicional del destacado; VIP+ el completo. Las cifras son pesos de selección, no porcentajes garantizados de impresiones.</p><form onSubmit={async event=>{event.preventDefault();if(busy)return;setBusy(true);setError('');try{await send('admin/commerce',{action:'visibility-settings',...settings,boostExtra:Number(settings.boostExtra),reason});await onSaved();}catch(error){setError((error as Error).message);}finally{setBusy(false);}}}>
+ <label className="commerce-terms-check"><input type="checkbox" checked={settings.enabled} disabled={busy} onChange={event=>setSettings({...settings,enabled:event.target.checked})}/>Habilitar refuerzos de visibilidad</label>
+ <label>Refuerzo adicional del destacado<input type="number" step="0.5" value={settings.boostExtra} disabled={busy} onChange={event=>setSettings({...settings,boostExtra:Number(event.target.value)})}/></label><p>Con la configuración actual: normal 1 · VIP {1+Number(settings.boostExtra)/2} · VIP+ y destacado {1+Number(settings.boostExtra)}.</p>
+ <label>Reserva para perfiles sin refuerzo (%)<input type="number" value={settings.freePercent} disabled={busy} onChange={event=>setSettings({...settings,freePercent:Number(event.target.value)})}/></label><label>Rotación de resultados (minutos)<input type="number" value={settings.rotationMinutes} disabled={busy} onChange={event=>setSettings({...settings,rotationMinutes:Number(event.target.value)})}/></label><label>Motivo del cambio<textarea value={reason} rows={3} disabled={busy} maxLength={500} onChange={event=>setReason(event.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button disabled={busy||reason.trim().length<8}>{busy?'Guardando…':'Guardar distribución'}</button></form></section>;
+}

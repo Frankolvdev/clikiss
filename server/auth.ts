@@ -6,6 +6,7 @@ import {twoFactor} from "better-auth/plugins";
 import {normalizePersonName} from "../shared/person-name.mjs";
 import {authFormValidation,existingUserSignUp} from './auth-form-hooks';
 import {getOAuthState} from 'better-auth/api';
+import {isGem} from '../shared/gems';
 
 const instances = new Map<boolean,ReturnType<typeof betterAuth>>();
 export function authentication(requireEmailVerification=true) {
@@ -13,10 +14,14 @@ export function authentication(requireEmailVerification=true) {
   let instance=instances.get(requireEmailVerification);
   if (!instance) { const options: BetterAuthOptions = {
     database: database(), secret: process.env.BETTER_AUTH_SECRET,
-    user:{additionalFields:{emailVerificationRequired:{type:'boolean',required:false,defaultValue:true,input:false},adventureOnRegistration:{type:'boolean',required:false,defaultValue:false,input:true}}},
+    user:{additionalFields:{emailVerificationRequired:{type:'boolean',required:false,defaultValue:true,input:false},adventureOnRegistration:{type:'boolean',required:false,defaultValue:false,input:true},gemOnRegistration:{type:'string',required:false,input:true}}},
     hooks:{before:authFormValidation},
     databaseHooks: {user: {
-      create: {before: async (user,ctx) => ({data: {...user,name:normalizePersonName(user.name),...(ctx?.path.startsWith('/callback/')?{adventureOnRegistration:(await getOAuthState())?.adventureOnRegistration===true}:{})}})},
+      create: {before: async (user,ctx) => {
+        const state=ctx?.path.startsWith('/callback/')?await getOAuthState():null;
+        const gem=state?state.gemOnRegistration:(user as typeof user & {gemOnRegistration?:unknown}).gemOnRegistration;
+        return {data:{...user,name:normalizePersonName(user.name),...(isGem(gem)?{gemOnRegistration:gem,adventureOnRegistration:gem==='tiger-eye'}:state?{gemOnRegistration:null,adventureOnRegistration:state.adventureOnRegistration===true}:{})}};
+      }},
       update: {before: async (user) => ({data: {...user,...(typeof user.name==='string'?{name:normalizePersonName(user.name)}:{})}})},
     }},
     plugins:[twoFactor({issuer:'CliKiss'})],

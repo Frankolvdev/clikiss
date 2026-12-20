@@ -7,7 +7,10 @@ const origin=process.env.APP_URL??'http://localhost:3000';
 if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname))throw Error('Local services only.');
 const documents=JSON.parse(await readFile('content/legal/documents.json','utf8'));
 for(const {slug,version} of LEGAL_DOCUMENTS){const source=(await readFile(`content/legal/${slug}.md`,'utf8')).replace(/\r\n/g,'\n'),document=documents[slug],prefix={title:'# ',heading:'## ',subheading:'### ',bullet:'- '};assert.equal(document.version,version);assert.equal(document.sourceSha256,createHash('sha256').update(source).digest('hex'));assert.equal(document.blocks.map(block=>(prefix[block.type]??'')+block.text).join('\n\n')+'\n',source);assert(source.includes(LEGAL_CONTACT_EMAIL));}
-assert.equal(documents['terms-and-conditions'].blocks.filter(block=>block.type==='heading').length,27);
+assert.equal(documents['terms-and-conditions'].blocks.filter(block=>block.type==='heading').length,28);
+const previous=JSON.parse(await readFile('content/legal/archive/terms-and-conditions-2026-12-09-v2.json','utf8'));
+assert.deepEqual(documents['terms-and-conditions'].blocks.filter(block=>block.type==='heading').slice(0,27),previous.blocks.filter(block=>block.type==='heading'),'The commercial appendix must preserve the existing 27 clause headings.');
+const previousSource=(await readFile('content/legal/archive/2026-12-09/terms-and-conditions.md','utf8')).replace(/\r\n/g,'\n');assert.equal(createHash('sha256').update(previousSource).digest('hex'),previous.sourceSha256);
 const archive=JSON.parse(await readFile('content/legal/archive/terms-and-conditions-2026-11-23-v1.json','utf8'));
 await mkdir('.data/qa/legal',{recursive:true});const browser=await chromium.launch({channel:'msedge',headless:true});
 try{

@@ -2,7 +2,7 @@ CLIKISS
 
 # POLÍTICA DE VERIFICACIÓN DE IDENTIDAD Y MAYORÍA DE EDAD
 
-Última actualización: 9 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 URL pública: https://clikiss.com/verification-policy
 
@@ -62,4 +62,9 @@ Los plazos operativos activan la retirada y eliminación mediante los procesos t
 
 Para pedir revisión de una decisión, aclarar un estado, ejercer derechos o comunicar una suplantación escribe a clikiss.contact@gmail.com indicando tu cuenta o referencia y la explicación necesaria. No incluyas números completos de documento, contraseñas o evidencias sensibles innecesarias por correo. El canal está disponible también para personas que no tienen cuenta.
 
-Versión: verification-2026-12-09-v2.
+Versión: verification-2026-12-17-v2.
+## Verificación y beneficios comerciales
+
+Comprar centenarios o una membresía no sustituye la verificación. VIP comprado y destacado requieren identidad real aprobada y vigente; el destacado exige además foto aprobada en un perfil público. Las exenciones administrativas o cuentas sintéticas no sustituyen esos requisitos. Perder la vigencia, retirar la verificación o una restricción confirmada puede desactivar los beneficios que dependan de ella, sin modificar reseñas ni generar reputación ficticia.
+
+La verificación inicial puede generar la recompensa promocional informada en las condiciones comerciales, una sola vez. La recompensa no condiciona el resultado de la revisión ni se otorga por enviar reseñas positivas o declarar encuentros. Las solicitudes de revisión comercial se atienden en clikiss.contact@gmail.com sin pedir documentos completos de identidad por correo.

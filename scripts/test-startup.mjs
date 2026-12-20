@@ -28,6 +28,12 @@ try{
   if(test.slow){await new Promise(resolve=>setTimeout(resolve,2000));assert.equal(await page.locator('.app-splash').count(),1,'Splash must wait for real profile content, not just a fixed timer');}
   await page.locator('.app-splash').waitFor({state:'detached',timeout:10000});
   assert.equal(await page.locator('.app-splash').count(),0);
+  if(test.name.startsWith('fresh-')){
+   // A development HMR reload loop can restart the splash after the first render.
+   await page.waitForTimeout(3000);
+   assert.equal(documents,1,'A fresh visit must stay stable after hydration and HMR connection');
+   assert.equal(await page.locator('.app-splash').count(),0,'The splash must not restart on its own');
+  }
   if(test.failures===2||test.stalled){recover=true;await page.locator('.directory-loading button').click();}
   await page.locator('.adventure-tile').first().waitFor({timeout:15000});
   await page.locator('.experience-connections').click();await page.locator('.profile-card-wrap').waitFor({timeout:5000});

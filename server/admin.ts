@@ -11,6 +11,12 @@ import {textReview} from './text-review';
 import {identityReview} from './identity-review';
 import {videoCallMetrics} from './video-calls';
 import {registrationSettings,saveRegistrationSettings,SettingsError} from '../shared/registration-settings.mjs';
+import {paypalPreparation} from '../shared/paypal-config.mjs';
+import {CENTENARIO_PACKAGES} from '../shared/centenario-packages';
+import {paypalSandbox} from './paypal-sandbox';
+import {reputationAdmin} from './reputation-admin';
+import {commerceAdmin} from './commerce-admin';
+import {commerceReadiness} from '../shared/commerce-environment.mjs';
 
 export async function staff(request:Request){
  const user=await viewer(request);
@@ -30,6 +36,13 @@ export async function admin(request:Request,section:string){
  if(section==='media-review')return mediaReview(request,user.id,role);
  if(section==='text-review')return textReview(request,user.id,role);
  if(section==='identity-review')return identityReview(request,user.id,role);
+ if(section==='paypal-sandbox')return paypalSandbox(request,user.id,role);
+ if(section==='reputation')return reputationAdmin(request,user.id,role);
+ if(section==='commerce')return commerceAdmin(request,user.id,role);
+ if(section==='payment-preparation'){
+  if(request.method!=='GET'||!['superadmin','admin'].includes(role))throw new HttpError(403,'Solo administración puede consultar los pagos.');
+  return json({...paypalPreparation(),commerceReadiness:commerceReadiness(),packages:CENTENARIO_PACKAGES});
+ }
  if(section==='settings'){
   if(!['superadmin','admin'].includes(role))throw new HttpError(403,'Solo administración puede gestionar la configuración.');
   if(request.method==='GET')return json(await registrationSettings(db));
@@ -79,7 +92,11 @@ export async function admin(request:Request,section:string){
     else await client.query('INSERT INTO staff_roles(user_id,role) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET role=EXCLUDED.role',[value.userId,value.role]);
    }
   }else if(value.action==='hide-post'||value.action==='restore-post')await client.query('UPDATE posts SET hidden_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1',[value.id,value.action==='hide-post']);
-  else if(value.action==='hide-review'||value.action==='restore-review')await client.query('UPDATE reviews SET hidden_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1',[value.id,value.action==='hide-review']);
+  else if(value.action==='hide-review'||value.action==='restore-review'){
+   const involved=(await client.query('SELECT 1 FROM reviews r JOIN review_invitations i ON i.id=r.invitation_id WHERE r.id=$1 AND i.encounter_id IS NOT NULL AND $2 IN(i.owner_id,i.recipient_id)',[value.id,user.id])).rowCount;
+   if(involved)throw new HttpError(403,'Otra persona del equipo debe revisar un encuentro en el que participó.');
+   await client.query('UPDATE reviews SET hidden_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1',[value.id,value.action==='hide-review']);
+  }
   else if(value.action==='report-status')await client.query('UPDATE reports SET status=$2 WHERE id=$1',[value.id,value.status]);
   await client.query('INSERT INTO audit_events(actor_id,action,target_id,details) VALUES($1,$2,$3,$4)',[user.id,value.action,'userId' in value?value.userId:value.id,JSON.stringify(value)]);
   await client.query('COMMIT');return json({ok:true});

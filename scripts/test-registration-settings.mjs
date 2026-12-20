@@ -35,6 +35,7 @@ try{
   if(role!=='member')await db.query('INSERT INTO staff_roles VALUES($1,$2)',[id,role]);
   const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);
   assert.equal((await signIn(context,email)).status(),200);
+  assert.equal((await context.request.post(origin+'/api/v1/adult-consent',{headers:{Origin:origin},data:{adult:true,acceptTerms:true,version:'adult-terms-2026-v1'}})).status(),200);
  }
  for(const context of contexts.slice(1)){
   assert.equal((await context.request.get(origin+'/api/v1/admin/settings')).status(),403);
@@ -56,11 +57,13 @@ try{
  emails.push(email);
  await memberPage.goto(origin);await memberPage.getByRole('button',{name:'Crear cuenta',exact:true}).click();
  assert((await memberPage.title()).includes('CliKiss'));
+ await memberPage.getByRole('radio',{name:/Cuarzo/}).check();
  const consent=await memberPage.getByRole('checkbox',{name:'Confirmo que tengo 18 años o más.'}).boundingBox();assert(consent&&consent.width===18&&consent.height===18,'Age consent must stay 18px on mobile');
  await memberPage.screenshot({path:'.data/qa/registration-settings/register-mobile.png'});
  await memberPage.getByRole('textbox',{name:'Tu nombre',exact:true}).fill('Registro sin confirmación');await memberPage.getByRole('textbox',{name:'Correo electrónico',exact:true}).fill(email);
- await memberPage.getByLabel('Contraseña',{exact:true}).fill(password);await memberPage.getByRole('checkbox',{name:'Confirmo que tengo 18 años o más.'}).check();
- await memberPage.getByRole('dialog').getByRole('button',{name:'Crear mi cuenta',exact:true}).click();await memberPage.getByRole('dialog').waitFor({state:'hidden',timeout:15000});
+ await memberPage.getByLabel('Contraseña',{exact:true}).fill(password);await memberPage.getByLabel('Confirmar contraseña',{exact:true}).fill(password);await memberPage.getByRole('checkbox',{name:'Confirmo que tengo 18 años o más.'}).check();
+ await memberPage.locator('.account-dialog').getByRole('button',{name:'Crear mi cuenta',exact:true}).click();await memberPage.locator('.account-dialog').waitFor({state:'hidden',timeout:15000});
+ const adult=memberPage.getByRole('dialog',{name:'Un espacio solo para adultos',exact:true});await adult.getByRole('checkbox').check();await adult.getByRole('button',{name:'Confirmar y continuar',exact:true}).click();await adult.waitFor({state:'hidden'});
  const registered=(await db.query('SELECT id,"emailVerified" FROM "user" WHERE email=$1',[email])).rows[0];assert(registered);users.push(registered.id);assert.equal(registered.emailVerified,false);
  assert.equal((await memberContext.request.get(origin+'/api/v1/me')).status(),200);
  const ticket=await memberContext.request.post(origin+'/api/v1/realtime-ticket',{headers:{Origin:origin},data:{}});assert.equal(ticket.status(),200);
@@ -81,7 +84,7 @@ try{
  const requiredContext=await browser.newContext();contexts.push(requiredContext);
  const requiredEmail=`settings-confirm-${randomUUID()}@example.test`;
  emails.push(requiredEmail);
- const registration=await requiredContext.request.post(origin+'/api/auth/sign-up/email',{headers:{Origin:origin},data:{name:'Registro con confirmación',email:requiredEmail,password,emailVerificationRequired:false}});assert.equal(registration.status(),200);assert.equal((await registration.json()).token,null);
+ const registration=await requiredContext.request.post(origin+'/api/auth/sign-up/email',{headers:{Origin:origin},data:{name:'Registro con confirmación',email:requiredEmail,password,consent:true,gemOnRegistration:'quartz',emailVerificationRequired:false}});assert.equal(registration.status(),200);assert.equal((await registration.json()).token,null);
  users.push((await db.query('SELECT id FROM "user" WHERE email=$1',[requiredEmail])).rows[0].id);
  await accountMail(requiredEmail,'Confirma');assert.equal((await requiredContext.request.get(origin+'/api/v1/me')).status(),401);
  assert.equal((await signIn(requiredContext,requiredEmail)).status(),403);

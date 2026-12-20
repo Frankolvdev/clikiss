@@ -28,9 +28,13 @@ try{
  let login;for(let i=0;i<6;i++){login=await context.request.post(origin+'/api/auth/sign-in/email',{headers:{Origin:origin},data:{email,password}});if(login.status()!==429)break;await new Promise(resolve=>setTimeout(resolve,11000));}assert.equal(login.status(),200);
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error'&&/same key|hydration/i.test(message.text()))errors.push(message.text());});
  await page.route('**/api/v1/profiles',async route=>{const response=await route.fetch();const profiles=await response.json();const duplicate=profiles.find(profile=>profile.id===ids[1]);await route.fulfill({response,json:[...profiles,...(duplicate?[duplicate]:[])]});});
- await page.goto(origin);await page.getByRole('button',{name:/Conexiones/}).first().click();
+ await page.goto(origin);
+ const adult=page.getByRole('dialog',{name:'Un espacio solo para adultos',exact:true});await adult.waitFor();
+ await adult.getByRole('checkbox').check();await adult.getByRole('button',{name:'Confirmar y continuar',exact:true}).click();await adult.waitFor({state:'hidden'});
+ assert.equal((await (await context.request.get(origin+'/api/v1/adult-consent')).json()).accepted,true);
+ await page.getByRole('button',{name:/Conexiones/}).first().click();
  const select=name=>page.locator('.conversation-person').filter({hasText:name}).click();
- await select('Contacto Uno');await page.getByText('Historial 122',{exact:true}).waitFor();await page.waitForFunction(()=>{const el=document.querySelector('.chat-messages');return el&&el.scrollHeight>el.clientHeight&&document.querySelectorAll('.message-row').length>=50;});
+ await select('Contacto Uno');await page.locator('.chat-messages').getByText('Historial 122',{exact:true}).waitFor();await page.waitForFunction(()=>{const el=document.querySelector('.chat-messages');return el&&el.scrollHeight>el.clientHeight&&document.querySelectorAll('.message-row').length>=50;});
  assert.equal(await page.locator('.conversation-person').count(),2);if(await page.locator('.chat-header').count()!==1){await page.screenshot({path:'.data/qa/chat-navigation/duplicate.png'});console.log(await page.locator('.chat-header').evaluateAll(elements=>elements.map(el=>({html:el.outerHTML,parent:el.parentElement?.className}))));}assert.equal(await page.locator('.chat-header').count(),1);
  async function composerVisible(){const composer=await page.locator('.chat-composer').boundingBox(),panel=await page.locator('.chat-panel').boundingBox();assert(composer&&panel);assert(composer.y+composer.height<=panel.y+panel.height+1,'Composer is clipped');const metrics=await page.locator('.chat-messages').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,css:getComputedStyle(el).cssText,parent:el.parentElement.clientHeight,layout:el.parentElement.parentElement.clientHeight}));assert(metrics.height>50&&metrics.scroll>metrics.height,'History needs an internal scroll area: '+JSON.stringify(metrics));}
  await composerVisible();
@@ -42,7 +46,7 @@ try{
  await page.getByRole('button',{name:'Enviar mensaje',exact:true}).click();await started;await select('Contacto Dos');releaseSend();
  await page.waitForResponse(response=>response.url().endsWith(`/messages/${ids[1]}`)&&response.request().method()==='POST');assert.equal(await input.inputValue(),'Borrador del segundo contacto');
  await page.getByRole('button',{name:'Enviar mensaje',exact:true}).click();await page.locator('.message-bubble').getByText('Borrador del segundo contacto',{exact:true}).waitFor();
- assert.equal((await db.query('SELECT conversation_id FROM messages WHERE body=$1',['Borrador del primer contacto'])).rows[0].conversation_id,conversationIds[0]);assert.equal((await db.query('SELECT conversation_id FROM messages WHERE body=$1',['Borrador del segundo contacto'])).rows[0].conversation_id,conversationIds[1]);
+ assert.equal((await db.query('SELECT conversation_id FROM messages WHERE body=$1 AND sender_id=$2',['Borrador del primer contacto',ids[0]])).rows[0].conversation_id,conversationIds[0]);assert.equal((await db.query('SELECT conversation_id FROM messages WHERE body=$1 AND sender_id=$2',['Borrador del segundo contacto',ids[0]])).rows[0].conversation_id,conversationIds[1]);
  for(let i=0;i<8;i++){await select(i%2?'Contacto Uno':'Contacto Dos');assert.equal(await page.locator('.chat-header').count(),1);}
  await select('Contacto Uno');await context.setOffline(true);
  for(let i=0;i<65;i++)await db.query("INSERT INTO messages(id,conversation_id,sender_id,body,created_at) VALUES($1,$2,$3,$4,clock_timestamp()+$5::int*interval '1 microsecond')",[randomUUID(),conversationIds[0],ids[1],`Reconexión ${String(i).padStart(3,'0')}`,i]);
@@ -52,5 +56,5 @@ try{
  // Remove the selected contact: header, history and composer must all fall back to the same remaining person.
  await db.query('INSERT INTO user_blocks(user_id,target_id) VALUES($1,$2)',[ids[0],ids[1]]);await page.evaluate(()=>window.dispatchEvent(new Event('conecta-safety-update')));await page.locator('.conversation-person').filter({hasText:'Contacto Uno'}).waitFor({state:'hidden'});await page.locator('.chat-header').getByText('Contacto Dos · Ver perfil',{exact:true}).waitFor();
  await input.fill('Después de retirar el contacto');await page.getByRole('button',{name:'Enviar mensaje',exact:true}).click();await page.locator('.message-bubble').getByText('Después de retirar el contacto',{exact:true}).waitFor();
- assert.deepEqual(errors,[]);await context.close();console.log('Chat navigation OK: duplicate profiles, one header, 123 messages with microsecond cursors, per-contact drafts, send/switch race, selected-contact removal and visible composer on desktop/mobile.');
-}finally{releaseSend?.();await browser.close();await db.query('DELETE FROM rate_limits WHERE actor_id=ANY($1::text[])',[ids]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[ids]);await db.end();}
+ assert.deepEqual(errors,[]);await page.unrouteAll({behavior:'wait'});await context.close();console.log('Chat navigation OK: duplicate profiles, one header, 123 messages with microsecond cursors, per-contact drafts, send/switch race, selected-contact removal and visible composer on desktop/mobile.');
+}finally{releaseSend?.();await browser.close();await db.query('DELETE FROM audit_events WHERE actor_id=ANY($1::text[])',[ids]);await db.query('DELETE FROM rate_limits WHERE actor_id=ANY($1::text[])',[ids]);await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[ids]);await db.end();}

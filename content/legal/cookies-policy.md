@@ -2,7 +2,7 @@ CLIKISS
 
 # POLÍTICA DE COOKIES Y ALMACENAMIENTO DEL NAVEGADOR
 
-Última actualización: 9 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 URL pública: https://clikiss.com/cookies-policy
 
@@ -40,4 +40,9 @@ Para gestionar datos del servidor utiliza los controles de cuenta y los medios d
 
 Los cambios se publicarán en esta página con fecha y versión y, si requieren una decisión adicional, se informarán mediante los mecanismos aplicables. Esta política no afirma que una tecnología sea jurídicamente necesaria solo por estar presente: cualquier incorporación debe corresponder a una finalidad informada y a sus controles reales.
 
-Versión: cookies-2026-12-09-v1.
+Versión: cookies-2026-12-17-v1.
+## Pagos y cartera
+
+El checkout de PayPal se carga al abrir el flujo de recarga habilitado. Sus componentes pueden utilizar almacenamiento o cookies necesarios para procesar el pago, prevenir fraude y mantener la sesión de pago conforme a las condiciones de PayPal: https://www.paypal.com/privacy. Clikiss no guarda los datos completos de tarjeta en cookies o almacenamiento del navegador.
+
+Los saldos, movimientos, derechos de uso y vencimientos se verifican en el servidor. Una modificación del almacenamiento del navegador no acredita centenarios ni cambia la titularidad de una orden. Los códigos de invitación se muestran en el flujo elegido por el usuario; no se usan como identificadores publicitarios entre sitios.

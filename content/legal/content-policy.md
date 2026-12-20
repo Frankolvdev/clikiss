@@ -2,7 +2,7 @@ CLIKISS
 
 # POLÍTICA DE CONTENIDO, PARTICIPACIÓN Y MODERACIÓN
 
-Última actualización: 9 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 URL pública: https://clikiss.com/content-policy
 
@@ -70,4 +70,9 @@ Dentro de la app hay mecanismos para reportar perfiles o publicaciones y bloquea
 
 No reenvíes material de abuso sexual infantil ni adjuntes documentos completos por correo. Las denuncias de menores, explotación, violencia o contenido íntimo no consentido requieren atención prioritaria y las medidas que correspondan legalmente. Ante una emergencia acude también a los servicios o autoridades competentes. No se garantiza un plazo uniforme de resolución para todas las solicitudes ni se excluyen plazos legales aplicables.
 
-Versión: content-2026-12-09-v1.
+Versión: content-2026-12-17-v1.
+## Beneficios, reseñas y promoción
+
+La promoción de un perfil no exime del cumplimiento de estas reglas ni de la aprobación de sus fotos. Las gemas no clasifican el valor de las personas. VIP por membresía se distingue de VIP por trayectoria: un pago no crea reseñas, encuentros ni verificación.
+
+Un like especial, un destacado o una membresía no compran consentimiento, respuesta o acceso privado y no permiten eludir bloqueos. La distribución conserva oportunidades para perfiles sin pago y no garantiza resultados. Las recompensas no se conceden por calificaciones positivas ni por encuentros. Los centenarios no autorizan pagos entre usuarios, pagos a creadores ni contratación de servicios sexuales presenciales.

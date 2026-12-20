@@ -32,7 +32,7 @@ try{
   const page=await context.newPage();page.on('pageerror',error=>diagnostics.push(error.message));
   let requests=0;page.on('request',request=>{if(request.method()==='POST'&&/\/api\/auth\/(?:sign-up|sign-in)\/email$/.test(request.url()))requests++;});
   await page.goto(origin);await page.getByRole('button',{name:'Crear cuenta',exact:true}).click();
-  const dialog=page.getByRole('dialog');await dialog.waitFor();
+  const dialog=page.locator('.account-dialog');await dialog.waitFor();await dialog.getByRole('radio',{name:/Cuarzo/}).check();
   await page.evaluate(()=>{window.__nativeInvalid=0;document.addEventListener('invalid',()=>window.__nativeInvalid++,true);});
   assert.equal(await dialog.locator('form').evaluate(form=>form.noValidate),true);
   await dialog.getByRole('button',{name:'Crear mi cuenta',exact:true}).click();

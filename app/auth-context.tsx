@@ -10,7 +10,8 @@ type Provider = "google" | "facebook" | "apple" | "azure";
 import { X, ArrowRight, Mail, Apple } from "lucide-react";
 import AuthPasswordField from './auth-password-field';
 import AdultConfirmation from './adult-confirmation';
-import AdventureChoices from './adventure-choices';
+import GemSelector from './gem-selector';
+import type {Gem} from '../shared/gems';
 import BrandLogo from "./brand-logo";
 import { clearSocialCache } from "./social-store";
 import { authClient } from "./auth-client";
@@ -37,7 +38,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const [passwordConfirmation,setPasswordConfirmation]=useState('');
   const [name, setName] = useState("");
   const [consent,setConsent]=useState(false);
-  const [adventureOnRegistration,setAdventureOnRegistration]=useState(false);
+  const [gemOnRegistration,setGemOnRegistration]=useState<Gem|null>(null);
   const [fieldErrors,setFieldErrors]=useState<AuthFieldErrors>({});
   const form=useRef<HTMLFormElement>(null);
   const formId=useId();
@@ -48,16 +49,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const [providers,setProviders] = useState<Record<string,boolean>>({});
   const [verificationRequired,setVerificationRequired]=useState(true);
   const [optionsReady,setOptionsReady]=useState(false);
+  const optionsRequest=useRef(0);
   const canUseAccount=Boolean(user&&(user.emailVerified||!user.emailVerificationRequired));
   const loadAuthOptions=useCallback(async()=>{
-    const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),5000);
+    const request=++optionsRequest.current,controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),5000);
     try{
       const response=await fetch('/api/v1/auth-options',{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw new Error('No se pudo consultar la configuración de acceso.');
       const value=await response.json();
-      setProviders(value.providers??{});
-      const required=value.requireEmailVerification!==false;setVerificationRequired(required);return required;
-    }finally{window.clearTimeout(timeout);setOptionsReady(true);}
+      const required=value.requireEmailVerification!==false;
+      if(request===optionsRequest.current){setProviders(value.providers??{});setVerificationRequired(required);}return required;
+    }finally{window.clearTimeout(timeout);if(request===optionsRequest.current)setOptionsReady(true);}
   },[]);
   useEffect(()=>{
     // Public browsing must not depend indefinitely on an unavailable session service.
@@ -72,12 +74,13 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return()=>window.clearTimeout(timer);
   },[loadAuthOptions]);
   useEffect(()=>{
-    const refresh=()=>{void loadAuthOptions().catch(()=>{});};
+    let timer:ReturnType<typeof setTimeout>;
+    const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>void loadAuthOptions().catch(()=>{}),80);};
     const storage=(event:StorageEvent)=>{if(event.key==='clikiss-registration-policy-updated')refresh();};
     const visible=()=>{if(!document.hidden)refresh();};
-    const timer=window.setInterval(refresh,30000);
-    window.addEventListener('conecta-registration-settings',refresh);window.addEventListener('storage',storage);document.addEventListener('visibilitychange',visible);
-    return()=>{clearInterval(timer);window.removeEventListener('conecta-registration-settings',refresh);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);};
+    const sync=(event:Event)=>{if((event as CustomEvent<{type:string}>).detail?.type==='sync')refresh();};
+    window.addEventListener('focus',refresh);window.addEventListener('conecta-chat-event',sync);window.addEventListener('conecta-registration-settings',refresh);window.addEventListener('storage',storage);document.addEventListener('visibilitychange',visible);
+    return()=>{clearTimeout(timer);window.removeEventListener('focus',refresh);window.removeEventListener('conecta-chat-event',sync);window.removeEventListener('conecta-registration-settings',refresh);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);};
   },[loadAuthOptions]);
   const dialog = useRef<HTMLDivElement>(null);
   const accountId = useRef<string | null>(null);
@@ -119,7 +122,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("keydown", keydown);
     return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", keydown); previous?.focus(); };
   }, [mode]);
-  function openAuth(next: Mode = "register") { setError(""); setFieldErrors({}); setNotice(""); setPassword("");setPasswordConfirmation(''); if(next==='register'){setConsent(false);setAdventureOnRegistration(false);} setMode(next); void loadAuthOptions().catch(()=>{}); }
+  function openAuth(next: Mode = "register") { setError(""); setFieldErrors({}); setNotice(""); setPassword("");setPasswordConfirmation(''); if(next==='register'){setConsent(false);setGemOnRegistration(null);} setMode(next); void loadAuthOptions().catch(()=>{}); }
   function validateField(field:AuthField){
     const {errors}=validateAuthForm(mode??'login',{name,email,password,passwordConfirmation,consent,factorCode},backupCode);
     setFieldErrors(current=>({...current,[field]:field==='passwordConfirmation'?errors[field]:errors[field]??current[field]}));
@@ -139,7 +142,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (!authClient) { setError("El acceso estará disponible pronto. Inténtalo más tarde."); return; }
     setBusy(true); setError("");
     try {
-      const { error } = await authClient.signIn.social({ provider: provider === "azure" ? "microsoft" : provider, callbackURL: "/auth/complete",additionalData:mode==='register'?{adventureOnRegistration}:undefined });
+      if(mode==='register'&&!gemOnRegistration){setError('Elija una gema para indicar qué busca.');return;}
+      const { error } = await authClient.signIn.social({ provider: provider === "azure" ? "microsoft" : provider, callbackURL: "/auth/complete",additionalData:mode==='register'?{gemOnRegistration,adventureOnRegistration:gemOnRegistration==='tiger-eye'}:undefined });
       if (error) setError("No pudimos conectar con este proveedor. Intenta de nuevo o usa tu correo.");
     } catch { setError("No pudimos conectar. Comprueba tu conexión e inténtalo de nuevo."); }
     finally { setBusy(false); }
@@ -160,6 +164,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if(busy||!mode)return;
+    if(mode==='register'&&!gemOnRegistration){setError('Elija una gema para indicar qué busca.');return;}
     const {values,errors}=validateAuthForm(mode,{name,email,password,passwordConfirmation,consent,factorCode},backupCode);
     if(Object.values(errors).some(Boolean)){setError('Revisa los campos marcados para continuar.');setNotice('');showFieldErrors(errors);return;}
     setFieldErrors({});setEmail(values.email);if(mode==='register')setName(values.name);
@@ -183,7 +188,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       }
       await loadAuthOptions();
       const result = mode === "register"
-        ? await authClient.signUp.email({ email:values.email, password:values.password, name:values.name,callbackURL:`${window.location.origin}/?account=verified`,fetchOptions:{body:{consent:values.consent,adventureOnRegistration}} })
+        ? await authClient.signUp.email({ email:values.email, password:values.password, name:values.name,callbackURL:`${window.location.origin}/?account=verified`,fetchOptions:{body:{consent:values.consent,gemOnRegistration,adventureOnRegistration:gemOnRegistration==='tiger-eye'}} })
         : await authClient.signIn.email({ email:values.email, password:values.password });
       if (result.error) {
         const code=String(result.error.code??'');
@@ -211,7 +216,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     {mode && <div className="account-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setMode(null); }}><div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-title" aria-describedby="account-description" className="account-dialog">
       <aside className="account-art"><span className="account-brand"><BrandLogo /></span><div><span>UNA CHISPA LO CAMBIA TODO</span><h2>Tu próxima<br />historia<br /><em>empieza aquí.</em></h2><p>Conoce personas. Comparte momentos.<br />Conecta a tu manera.</p></div></aside>
       <section className="account-panel"><button className="modal-close" aria-label="Cerrar acceso" onClick={() => setMode(null)}><X /></button><span className="eyebrow">HAZ ESPACIO PARA ALGO ESPECIAL</span><h2 id="account-title">{titles[mode]}</h2><p id="account-description">{descriptions[mode]}</p>
-      {mode==='register'&&<AdventureChoices value={adventureOnRegistration} onChange={setAdventureOnRegistration} disabled={busy}/>}
+      {mode==='register'&&<GemSelector value={gemOnRegistration} onChange={setGemOnRegistration} disabled={busy}/>}
       {(mode === "login" || mode === "register") && <div className="account-providers">{([{ id: "google", label: "Google", mark: "G" }, { id: "facebook", label: "Facebook", mark: "f" }, { id: "apple", label: "Apple", mark: "" }, { id: "azure", label: "Microsoft", mark: "⊞" }] as const).map((provider) => <button disabled={busy || !providers[provider.id]} title={!providers[provider.id] ? "Próximamente" : undefined} key={provider.id} onClick={() => void oauth(provider.id)}><b className={`provider-${provider.id}`} aria-hidden="true">{provider.id === "apple" ? <Apple size={19} /> : provider.mark}</b>Continuar con {provider.label}</button>)}</div>}
       {(mode === "login" || mode === "register") && <div className="account-divider"><span>o con tu correo</span></div>}<form ref={form} noValidate aria-busy={busy} onSubmit={(event) => void submit(event)}>
       {mode === "register" && <div className="form-field"><label htmlFor={`${formId}-name`} className="auth-field-label">Tu nombre</label><input id={`${formId}-name`} name="name" aria-required="true" aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?`${formId}-name-error`:undefined} disabled={busy} autoComplete="name" value={name} onBlur={()=>{setName(normalizePersonName(name));validateField('name');}} onChange={event=>editField('name',event.target.value)} placeholder="¿Cómo te llamas?"/>{fieldErrors.name&&<p id={`${formId}-name-error`} className="auth-field-error">{fieldErrors.name}</p>}</div>}

@@ -18,13 +18,20 @@ import {publications} from '../../../../server/publications';
 import {notifications} from '../../../../server/notifications';
 import {authDestination} from '../../../../server/auth-destination';
 import {adventure} from '../../../../server/adventure';
+import {gems} from '../../../../server/gems';
+import {encounters,reputation} from '../../../../server/encounters';
+import {commerce} from '../../../../server/commerce';
 
 async function handler(request:Request,context:{params:Promise<{path:string[]}>}) {
  try {
   const {path}=await context.params,route=path[0],method=request.method;
   if(method!=='GET')checkOrigin(request);
+  if(route==='wallet'&&path.length===1&&['GET','POST'].includes(method))return await commerce(request);
   if(route==='auth-destination'&&path.length===1&&method==='GET')return json({destination:await authDestination(request)});
   if(route==='adventure'&&path.length===1&&['GET','PUT'].includes(method))return await adventure(request);
+  if(route==='gems'&&path.length===1&&['GET','PUT'].includes(method))return await gems(request);
+  if(route==='encounters'&&path.length===1&&['GET','POST'].includes(method))return await encounters(request);
+  if(route==='reputation'&&path.length===1&&method==='GET')return await reputation(request);
   if(route==='notifications'&&path.length===1&&['GET','POST'].includes(method))return await notifications(request);
   if(route==='verification-documents'&&path.length===3&&method==='GET')return await identityEvidence(request,path[1],path[2]);
   if(route==='adult-consent'&&path.length===1&&['GET','POST'].includes(method))return await adultConsent(request);

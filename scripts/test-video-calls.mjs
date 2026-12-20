@@ -40,13 +40,14 @@ try{
    await new Promise(resolve=>setTimeout(resolve,Math.min(30000,Math.max(1000,seconds*1000+250))));
   }
   assert(response.ok(),`Sign in failed: ${response.status()}`);
+  assert.equal((await context.request.post(origin+'/api/v1/adult-consent',{headers:{Origin:origin},data:{adult:true,acceptTerms:true,version:'adult-terms-2026-v1'}})).status(),200);
  }
  for(const other of [users[0],users[2]])await db.query("INSERT INTO conversations(id,user_low,user_high,kind) VALUES($1,LEAST($2::text,$3::text),GREATEST($2::text,$3::text),'direct')",[randomUUID(),other,users[1]]);
  await db.query("INSERT INTO conversations(id,user_low,user_high,kind) VALUES($1,LEAST($2::text,$3::text),GREATEST($2::text,$3::text),'direct')",[randomUUID(),users[2],users[3]]);
  const a=await contexts[0].newPage(),b=await contexts[1].newPage();
  const errors=[];for(const page of [a,b])page.on('pageerror',e=>errors.push(e.message));
  await Promise.all([a.goto(origin),b.goto(origin)]);
- await a.getByRole('button',{name:'Conexiones',exact:true}).click();
+ await a.locator('.side-nav').getByRole('button',{name:/Conexiones/}).click();
  await a.getByRole('button',{name:'Videollamada',exact:true}).waitFor();
  await a.getByRole('button',{name:'Videollamada',exact:true}).click();
  await b.getByRole('heading',{name:/^Video QA 1$/i}).waitFor({timeout:25000});
@@ -65,7 +66,7 @@ try{
  // Two independent media calls must coexist without taking over each other.
  const c=await contexts[2].newPage(),d=await contexts[3].newPage();
  await Promise.all([c.goto(origin),d.goto(origin)]);
- await c.getByRole('button',{name:'Conexiones',exact:true}).click();
+ await c.locator('.side-nav').getByRole('button',{name:/Conexiones/}).click();
  await c.locator('.conversation-person').filter({hasText:/Video QA 4/i}).click();
  await c.getByRole('button',{name:'Videollamada',exact:true}).click();
  await d.getByRole('button',{name:'Aceptar',exact:true}).waitFor({timeout:25000});await d.getByRole('button',{name:'Aceptar',exact:true}).click();
@@ -106,5 +107,6 @@ try{
 }finally{
  await Promise.all(contexts.map(c=>c.close()));await browser.close();
  await db.query('DELETE FROM rate_limits WHERE actor_id=ANY($1::text[])',[users]);
+ await db.query('DELETE FROM audit_events WHERE actor_id=ANY($1::text[])',[users]);
  await db.query('DELETE FROM "user" WHERE id=ANY($1::text[])',[users]);await db.end();
 }

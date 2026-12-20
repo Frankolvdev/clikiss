@@ -16,6 +16,7 @@ try{
  const context=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(context);
  const page=await context.newPage(),email=`qa-${randomUUID()}@example.test`,password=`Qa-${randomUUID()}!`;
  await page.goto(origin);await page.getByRole('button',{name:'Crear cuenta',exact:true}).click();
+ await page.getByRole('radio',{name:/Cuarzo/}).check();
  await page.getByRole('textbox',{name:'Tu nombre',exact:true}).fill('Administración QA');
  await page.getByRole('textbox',{name:'Correo electrónico'}).fill(email);
  await page.getByLabel('Contraseña',{exact:true}).fill(password);

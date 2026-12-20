@@ -2,7 +2,7 @@ CLIKISS
 
 # AVISO DE PRIVACIDAD INTEGRAL
 
-Última actualización: 9 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 URL pública: https://clikiss.com/privacy-policy
 
@@ -88,4 +88,16 @@ Aplicamos controles de sesión, permisos, cifrado de evidencias, restricciones d
 
 Las actualizaciones se publican en esta URL con fecha y versión. Los cambios relevantes se comunicarán por los mecanismos disponibles y, cuando corresponda, se recabará una nueva autorización. Una ampliación de finalidades no se presume aceptada por el solo uso posterior de datos ya recabados.
 
-Contacto: clikiss.contact@gmail.com. Versión: privacy-2026-12-09-v1.
+Contacto: clikiss.contact@gmail.com. Versión: privacy-2026-12-17-v1.
+
+## 11. Cartera, pagos, recompensas y distribución de perfiles
+
+Para gestionar centenarios y beneficios se tratan el identificador de cuenta, referencias de órdenes y capturas, importes, moneda, estado del pago, movimientos, origen y vencimiento del saldo, compras, aceptaciones comerciales, recompensas, invitaciones y ajustes o disputas. Su finalidad es autorizar y entregar lo contratado, evitar abonos o consumos duplicados, conciliar pagos, responder solicitudes y prevenir abusos. No se venden estos registros ni se usan para publicar documentos de identidad.
+
+PayPal recibe los datos necesarios para procesar el pago y actúa conforme a sus condiciones y aviso de privacidad. Los datos de tarjeta se introducen en campos alojados por PayPal; Clikiss no almacena el número completo ni el código de seguridad. Clikiss conserva referencias y estados necesarios para la operación, no el cuerpo íntegro de los webhooks con datos personales del pagador. Aviso del proveedor: https://www.paypal.com/privacy.
+
+Las invitaciones vinculan las cuentas participantes y el estado de la recompensa. El código no publica el correo, el documento ni el resultado detallado de verificación de otra persona. Los likes especiales se muestran al destinatario y respetan los bloqueos.
+
+La distribución puede considerar filtros elegidos, disponibilidad, restricciones y beneficios vigentes. Para comprobar su funcionamiento se registran contadores diarios agregados por tipo de refuerzo; esos contadores no almacenan el historial individual de quién vio a quién ni constituyen impresiones visibles verificadas. La compra de visibilidad no permite consultar datos privados de otras personas.
+
+Los registros comerciales y de reclamaciones se conservan durante el tiempo necesario para gestionar la operación y los plazos legales que correspondan; una solicitud de cancelación no obliga a eliminar los registros que deban conservarse para atender obligaciones, fraude o reclamaciones. Puede ejercer los derechos y contactar con el responsable mediante los canales indicados en este aviso.

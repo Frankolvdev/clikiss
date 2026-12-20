@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera, Film, Grid2X2, ImagePlus, MapPin, MessageCircle, Plus, Star, Trash2, X } from "lucide-react";
 import { useAuth } from "./auth-context";
+import {VipBadge,VisibilityBadge} from './reputation-panel';
+import {GemBadge} from './gem-selector';
 import type { Profile } from "./data";
 import { mediaDimensions } from "./media-metadata";
 import StoryPlayer from "./story-player";
@@ -15,12 +17,13 @@ import UploadEditor, {preparePhoto, type VideoOptions} from "./upload-editor";
 import PhotoCropper from "./photo-cropper";
 import {ensurePublicationAccess,PublicationAccessDeferred} from './publication-access';
 import {api,send} from "./api-client";
+import type {ChatEvent} from './use-realtime';
 import { activeStories, canReview, emptySocialRecord, readSocialRecord, writeSocialRecord, type SocialPost, type SocialRecord } from "./social-store";
 
-type Person = Pick<Profile, "id" | "name" | "age" | "location" | "bio" | "interests" | "image" | "adventureAvailable" | "avatarVideo">;
+type Person = Pick<Profile, "id" | "name" | "age" | "location" | "bio" | "interests" | "image" | "adventureAvailable" | "avatarVideo" | "gem" | "vipLevel" | "vipMembershipLevel" | "customizationTheme" | "visibilitySource">;
 type Props = { profile: Person; contacts: Profile[]; onClose: () => void; onContact?: () => void|false; initialStoryId?: string };
 
-export default function SocialProfile({ profile, contacts, onClose, onContact, initialStoryId }: Props) {
+export default function SocialProfile({ profile, onClose, onContact, initialStoryId }: Props) {
   const { user, requireAccount } = useAuth();
   const own = Boolean(user) && (profile.id === "me" || profile.id === user?.id);
   const [composerReady,setComposerReady]=useState(false),[checkingAccess,setCheckingAccess]=useState(false);
@@ -37,8 +40,6 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
   const [storyMode, setStoryMode] = useState(false);
   const [story, setStory] = useState<SocialPost | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [recipient, setRecipient] = useState("");
-  const [encounterConfirmed, setEncounterConfirmed] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const [stars, setStars] = useState(5);
   const root = useRef<HTMLDivElement>(null);
@@ -46,11 +47,13 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
   useEffect(()=>{if(!own)return;let active=true;void api<{approved:boolean}>('verification').then(state=>{if(active&&state.approved)setComposerReady(true);}).catch(()=>{});return()=>{active=false;};},[own]);
 
   useEffect(() => {
-    let active=true,request=0;
-    const refresh=()=>{const current=++request;void readSocialRecord(profile.id).then(saved=>{if(active&&current===request){setRecord(saved);if(initialStoryId)setStory(activeStories(saved.posts.filter(post=>!post.moderation),Date.now()).find(item=>item.id===initialStoryId)??null);}}).catch(err=>{if(active&&current===request)setError(err.message);}).finally(()=>{if(active&&current===request)setLoading(false);});};
+    let active=true,request=0,pendingStory=initialStoryId,expiry:ReturnType<typeof setTimeout>|undefined;
+    const refresh=()=>{const current=++request,started=Date.now();clearTimeout(expiry);void readSocialRecord(profile.id).then(saved=>{if(active&&current===request){setRecord(saved);const stories=activeStories(saved.posts.filter(post=>!post.moderation),Date.now()),requested=pendingStory;pendingStory=undefined;setStory(previous=>stories.find(item=>item.id===(requested||previous?.id))??null);if(saved.refreshAfterMs!=null)expiry=setTimeout(refresh,Math.min(2147483000,Math.max(1,saved.refreshAfterMs-(Date.now()-started)+100)));}}).catch(err=>{if(active&&current===request)setError(err.message);}).finally(()=>{if(active&&current===request)setLoading(false);});};
     refresh();const update=()=>{if(document.visibilityState==='visible')refresh();};
-    window.addEventListener('focus',update);window.addEventListener('conecta-social-update',update);window.addEventListener('conecta-profile-update',update);const timer=setInterval(update,10000);
-    return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',update);window.removeEventListener('conecta-social-update',update);window.removeEventListener('conecta-profile-update',update);};
+    const realtime=(event:Event)=>{if(['notification','sync','account'].includes((event as CustomEvent<ChatEvent>).detail.type))update();};
+    window.addEventListener('focus',update);window.addEventListener('clikiss-public-feed-update',update);window.addEventListener('conecta-social-update',update);window.addEventListener('conecta-profile-update',update);window.addEventListener('conecta-chat-event',realtime);
+    document.addEventListener('visibilitychange',update);
+    return()=>{active=false;clearTimeout(expiry);window.removeEventListener('focus',update);window.removeEventListener('clikiss-public-feed-update',update);window.removeEventListener('conecta-social-update',update);window.removeEventListener('conecta-profile-update',update);window.removeEventListener('conecta-chat-event',realtime);document.removeEventListener('visibilitychange',update);};
   }, [profile.id, initialStoryId]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -86,7 +89,7 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
       const prepared=await preparePhoto(file);
       const kind = validateFile(prepared);
       const post: SocialPost = { ...videoOptions, ...(await mediaDimensions(prepared)), id: crypto.randomUUID(), caption: caption.trim(), createdAt: Date.now(), kind, media: prepared, story: storyMode };
-      if (await save({ ...record, posts: [...record.posts.filter((item) => !item.story || Date.now() - item.createdAt < 86400000), post] })) {
+      if (await save({ ...record, posts: [...record.posts, post] })) {
         setRecord(await readSocialRecord(profile.id));setFile(null); setCaption(""); if (fileInput.current) fileInput.current.value = "";
         setNow(Date.now()); setNotice("Archivo enviado a revisión. Será visible después de aprobarse.");
       }
@@ -113,18 +116,9 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
     catch(err){setError((err as Error).message);}finally{setBusy(false);}
   }
 
-  async function invite(event: FormEvent) {
-    event.preventDefault();
-    const person = contacts.find((contact) => contact.id === recipient);
-    if (!own || !profile.adventureAvailable || !person || !encounterConfirmed || busy || loading) return;
-    if (record.invitations.some((item) => item.recipientId === recipient)) { setError("Esta persona ya recibió una invitación."); return; }
-    const invitation = { id: crypto.randomUUID(), recipientId: person.id, recipientName: person.name, createdAt: Date.now() };
-    if (await save({ ...record, invitations: [...record.invitations, invitation] })) { setRecipient(""); setEncounterConfirmed(false); setNotice("Invitación habilitada."); }
-  }
-
   async function submitReview(event: FormEvent) {
     event.preventDefault();
-    const invitation = record.invitations.find((item) => item.recipientId === "me");
+    const invitation = record.invitations.find((item) => item.recipientId === "me" && !item.submitted);
     const reviewerId = "me";
     if (!invitation || !reviewText.trim() || busy || loading || !canReview(record, invitation.id, reviewerId)) return;
     const review = { id: crypto.randomUUID(), invitationId: invitation.id, authorId: reviewerId, authorName: invitation.recipientName, text: reviewText.trim(), stars, createdAt: Date.now(), simulated: false };
@@ -137,7 +131,7 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
   const reviewable = Boolean(user && eligibleInvitation && canReview(record, eligibleInvitation.id, eligibleInvitation.recipientId));
 
   return <div className="social-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="social-dialog" inert={Boolean(crop)} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="social-title" onKeyDown={(event) => {
+    <div className={`social-dialog commerce-theme-${profile.customizationTheme??''}`} inert={Boolean(crop)} ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="social-title" onKeyDown={(event) => {
       if (event.key === "Escape") { if (story) setStory(null); else onClose(); }
       if (event.key === "Tab") {
         const items = Array.from(root.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') ?? []).filter((item) => item.getClientRects().length > 0);
@@ -152,16 +146,16 @@ export default function SocialProfile({ profile, contacts, onClose, onContact, i
         <div className="social-identity"><div className="social-avatar"><BlobMedia blob={record.avatar} fallback={record.avatarUrl ?? profile.image} loopSrc={record.avatarVideoUrl??profile.avatarVideo} alt={`Foto de ${profile.name}`} />{own && <label className="social-avatar-edit" aria-label="Cambiar foto de perfil"><Camera size={16} /><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={busy || loading} onChange={(event) => { void changePhoto(event.target.files?.[0], "avatar"); event.target.value = ""; }} /></label>}</div><div><h2 id="social-title">{profile.name}, {profile.age}</h2><p><MapPin size={14} /> {profile.location}</p></div>{onContact && <button type="button" className="direct-contact-button social-contact" onClick={()=>{if(onContact()===false)setNotice("Primero necesitas un match en Conexiones para conversar.");}}><MessageCircle size={16} /> Conversar</button>}</div>
         {own&&<section className="profile-card-photo-settings"><div className="card-photo-preview"><BlobMedia fallback={record.cardUrl??record.avatarUrl??profile.image} alt="Foto para Aventura y Conexiones"/></div><div><h3>Foto para Aventura y Conexiones</h3><p>{record.cardUrl?'Estás usando una foto especial para tus tarjetas.':'Tus tarjetas usan tu foto de perfil.'} Puedes elegir otra en formato vertical sin cambiar tu avatar.</p><div className="card-photo-actions"><label>Elegir foto vertical<input type="file" aria-label="Elegir foto para Aventura y Conexiones" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" disabled={busy||loading} onChange={(event)=>{void changePhoto(event.target.files?.[0],'card');event.target.value='';}}/></label>{record.cardUrl&&<button type="button" disabled={busy} onClick={()=>void resetCardPhoto()}>Usar foto de perfil</button>}</div></div></section>}
         <ProfileSafety profileId={profile.id} onBlocked={onClose}/>
-        <p className="social-bio">{profile.bio}</p><div className="tile-tags">{profile.interests.map((interest, index) => <span className="interest-tag" key={`${interest}-${index}`}>{interest}</span>)}</div>
+        <GemBadge gem={profile.gem}/><VisibilityBadge source={profile.visibilitySource}/><VipBadge level={profile.vipLevel} membershipLevel={profile.vipMembershipLevel}/><p className="social-bio">{profile.bio}</p><div className="tile-tags">{profile.interests.map((interest, index) => <span className="interest-tag" key={`${interest}-${index}`}>{interest}</span>)}</div>
         
         {loading && <p role="status">Cargando perfil…</p>}{error && <p className="social-error" role="alert">{error}</p>}{notice && <p className="social-notice" role="status">{notice}</p>}
         <StoryCarousel className="social-stories">{own && <button type="button" className="story-add" disabled={loading || busy||checkingAccess} onClick={() => void beginCompose(true)}><span><Plus size={22} /></span>Tu historia</button>}{stories.map((item) => <button type="button" className="story-ring" key={item.id} onClick={() => setStory(item)}><span>{item.kind === "video" ? <BlobMedia fallback={item.posterUrl} loopSrc={item.previewUrl} alt="Portada de historia" /> : <BlobMedia blob={item.media} fallback={item.mediaUrl} alt="Historia" />}</span><small>{new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(item.createdAt)}</small></button>)}</StoryCarousel>
         {own&&!composerReady&&<div className="social-composer-gate"><p>Comparte una foto, un video o una historia con la comunidad.</p><button type="button" className="like-button" disabled={busy||loading||checkingAccess} onClick={()=>void beginCompose()}>{checkingAccess?'Comprobando\u2026':'Compartir un momento'}</button></div>}{own&&composerReady&&<form className="social-composer" onSubmit={upload}><div className="social-composer-heading"><ImagePlus size={18} /><strong>Comparte un momento</strong><label><input type="checkbox" checked={storyMode} onChange={(event) => setStoryMode(event.target.checked)} /> Historia · 24 h</label></div><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" disabled={loading || busy} onChange={(event) => { const selected = event.target.files?.[0]; setFile(null); if (selected) { try { validateFile(selected); setFile(selected);setVideoOptions({}); setError(""); } catch (err) { setError((err as Error).message); } } }} /><small>Fotos hasta 8 MB · Videos hasta 25 MB</small>{file && <UploadEditor key={`${file.name}-${file.size}-${file.lastModified}`} file={file} disabled={busy} onFile={setFile} options={videoOptions} onOptions={setVideoOptions}/>}<textarea maxLength={500} rows={2} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Cuenta algo sobre este momento…" aria-label="Descripción de la publicación" /><button type="submit" className="like-button" disabled={!file || busy || loading}>{busy ? "Guardando…" : storyMode ? "Publicar historia" : "Publicar"}</button></form>}
-        <div className="social-tabs" role="group" aria-label="Contenido del perfil"><button type="button" aria-pressed={tab === "posts"} className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}><Grid2X2 size={17} /> Publicaciones</button><button type="button" aria-pressed={tab === "videos"} className={tab === "videos" ? "active" : ""} onClick={() => setTab("videos")}><Film size={17} /> Videos</button>{profile.adventureAvailable && <button type="button" aria-pressed={tab === "reviews"} className={tab === "reviews" ? "active" : ""} onClick={() => setTab("reviews")}><Star size={17} /> Reseñas</button>}</div>
+        <div className="social-tabs" role="group" aria-label="Contenido del perfil"><button type="button" aria-pressed={tab === "posts"} className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}><Grid2X2 size={17} /> Publicaciones</button><button type="button" aria-pressed={tab === "videos"} className={tab === "videos" ? "active" : ""} onClick={() => setTab("videos")}><Film size={17} /> Videos</button>{(own||profile.adventureAvailable||record.reviews.length>0||record.invitations.length>0) && <button type="button" aria-pressed={tab === "reviews"} className={tab === "reviews" ? "active" : ""} onClick={() => setTab("reviews")}><Star size={17} /> Reseñas</button>}</div>
         {tab !== "reviews" ? posts.length ? <div className="social-post-grid">{posts.map((post) => <article className="social-post" key={post.id}>{own&&post.moderation&&<div className="social-post-moderation" role="status"><strong>{post.story?'Historia · ':''}{{pending:'Pendiente de aprobación',rejected:'Rechazada',processing:'Procesando archivo',failed:'No se pudo procesar',hidden:'Oculta por moderación',restricted:'Publicación en pausa'}[post.moderation.state]}</strong><span>Solo tú puedes verla en tu perfil. No aparece para otras personas.</span>{post.moderation.reason&&<p>Motivo: {post.moderation.reason}</p>}</div>}<ProfilePostMedia post={post} alt={post.caption || `Publicación de ${profile.name}`} />{!post.moderation&&<PostInteractions post={post} onRefresh={async()=>setRecord(await readSocialRecord(profile.id))}/> }<div><p>{post.caption}</p><time>{new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(post.createdAt)}</time>{own && <button type="button" className="social-delete" disabled={busy} aria-label="Eliminar publicación" onClick={() => void save({ ...record, posts: record.posts.filter((item) => item.id !== post.id) })}><Trash2 size={16} /></button>}</div></article>)}</div> : <div className="social-empty"><ImagePlus size={28} /><h3>{tab === "videos" ? "Todavía no hay videos" : "Cada historia empieza con un momento"}</h3><p>{own ? "Sube tu primera foto o video desde el formulario de arriba." : "Las publicaciones de esta persona aparecerán aquí."}</p></div> : <div className="social-reviews">
           <p className="social-local-note">Reseñas sobre encuentros no comerciales, habilitadas por invitación. La invitación no verifica el encuentro.</p>
-          {own && <form className="review-invite-form" onSubmit={invite}><h3>Habilitar una reseña</h3><p>Invita a alguien de tus conversaciones. Solo podrá dejar una reseña.</p><label>Persona<select required value={recipient} onChange={(event) => setRecipient(event.target.value)} disabled={loading || busy}><option value="">Selecciona una conversación</option>{contacts.filter((contact) => !record.invitations.some((item) => item.recipientId === contact.id)).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}</select></label><label className="review-consent"><input type="checkbox" checked={encounterConfirmed} onChange={(event) => setEncounterConfirmed(event.target.checked)} required /> Confirmo que tuvimos un encuentro no comercial.</label><button type="submit" className="direct-contact-button" disabled={!recipient || !encounterConfirmed || loading || busy}>Habilitar reseña</button>{!contacts.length && <small>Inicia una conversación para poder invitar a esa persona.</small>}</form>}
-          {own && record.invitations.map((invitation) => { const used = record.reviews.some((review) => review.invitationId === invitation.id); return <div key={invitation.id} className="review-invitation"><span>{invitation.recipientName} · {used ? "Reseña publicada" : "Invitación pendiente"}</span>{!used && <><button type="button" disabled={busy} onClick={() => void save({ ...record, invitations: record.invitations.filter((item) => item.id !== invitation.id) })}>Revocar</button></>}</div>; })}
+          {own&&<button type="button" className="direct-contact-button" onClick={()=>window.dispatchEvent(new Event('clikiss-open-reputation'))}>Gestionar encuentros y VIP</button>}
+          {own && record.invitations.filter(invitation=>!invitation.encounterId).map((invitation) => { const used = invitation.submitted || record.reviews.some((review) => review.invitationId === invitation.id); return <div key={invitation.id} className="review-invitation"><span>{invitation.recipientName} · {used ? "Reseña publicada" : "Invitación pendiente"}</span>{!used && <><button type="button" disabled={busy} onClick={() => void save({ ...record, invitations: record.invitations.filter((item) => item.id !== invitation.id) })}>Revocar</button></>}</div>; })}
           {reviewable && <form className="review-write-form" onSubmit={submitReview}><h3>Recibiste una invitación</h3><label>Calificación<select value={stars} onChange={(event) => setStars(Number(event.target.value))}>{[5,4,3,2,1].map((value) => <option key={value} value={value}>{value} estrellas</option>)}</select></label><textarea required maxLength={600} rows={3} value={reviewText} onChange={(event) => setReviewText(event.target.value)} placeholder="Comparte tu experiencia con respeto…" aria-label="Tu reseña" /><button type="submit" className="like-button" disabled={!reviewText.trim() || busy}>Publicar reseña</button></form>}
           {!own && !reviewable && <p className="social-local-note">Solo puedes escribir si esta persona te habilita una invitación.</p>}
           {record.reviews.filter((review) => !review.simulated).length ? record.reviews.filter((review) => !review.simulated).map((review) => <article className="social-review" key={review.id}><strong>{review.authorName}</strong><span className="review-stars" aria-label={`${review.stars} de 5 estrellas`}>{"★".repeat(review.stars)}{"☆".repeat(5-review.stars)}</span><small>Por invitación</small><p>{review.text}</p><button type="button" disabled={busy || review.reported} onClick={() => void save({ ...record, reviews: record.reviews.map((item) => item.id === review.id ? { ...item, reported: true } : item) })}>{review.reported ? "Reportada para revisión" : "Reportar"}</button></article>) : <p className="social-empty">Todavía no hay reseñas.</p>}

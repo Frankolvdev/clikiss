@@ -11,7 +11,13 @@ export async function publications(request:Request){
    FROM media_assets m WHERE m.owner_id=$1 ORDER BY m.created_at DESC,m.id LIMIT 100`,[user.id])).rows;
   const invitations=(await db.query(`SELECT c.id,c.status,c.asset_id,c.identity_session_id=(SELECT session_id FROM identity_verifications WHERE user_id=$1) AS consent_valid,m.mime,m.status AS processing,m.participants_revision AS revision,u.name AS author,identity_can_publish($1) AS verified FROM content_participants c JOIN media_assets m ON m.id=c.asset_id JOIN "user" u ON u.id=m.owner_id
    WHERE c.user_id=$1 AND c.declaration_revision=m.participants_revision ORDER BY c.created_at DESC,c.id LIMIT 100`,[user.id])).rows;
-  return json({own,invitations,verified:Boolean((await db.query('SELECT identity_can_publish($1) AS allowed',[user.id])).rows[0].allowed)});
+  const deadline=(await db.query(`SELECT (EXTRACT(EPOCH FROM (min(k.valid_until)-now()))*1000)::double precision AS milliseconds
+   FROM identity_verifications k WHERE k.status='approved' AND k.valid_until>now() AND k.user_id IN(
+    SELECT $1::text UNION
+    SELECT c.user_id FROM content_participants c JOIN media_assets m ON m.id=c.asset_id WHERE m.owner_id=$1 AND c.declaration_revision=m.participants_revision UNION
+    SELECT m.owner_id FROM content_participants c JOIN media_assets m ON m.id=c.asset_id WHERE c.user_id=$1 AND c.declaration_revision=m.participants_revision
+   )`,[user.id])).rows[0].milliseconds;
+  return json({own,invitations,refreshAfterMs:deadline,verified:Boolean((await db.query('SELECT identity_can_publish($1) AS allowed',[user.id])).rows[0].allowed)});
  }
  const value=await body(request,z.discriminatedUnion('action',[
   z.object({action:z.literal('declare'),id:z.uuid(),revision:z.number().int().min(0),emails:z.array(z.email().max(254)).max(10),ownerConfirmed:z.literal(true)}),

@@ -4,6 +4,21 @@ const { createRuntime } = require('./test-runtime.cjs');
 
 function post(id, createdAt, extra = {}) { return { id, createdAt, caption: id, story: false, kind: 'photo', media: new Blob(['media-' + id], { type: 'image/jpeg' }), ...extra }; }
 
+test('remote feed pagination sends the full database timestamp and still supports legacy cursors',async()=>{
+  const requests=[];
+  const runtime=createRuntime({URLSearchParams,require:name=>{
+    if(name==='./api-client')return {api:async path=>{requests.push(path);return {items:[],nextCursor:null};},send:async()=>({ok:true})};
+    if(name==='./publication-access')return {ensurePublicationAccess:async()=>true,PublicationAccessDeferred:class extends Error{}};
+    throw new Error('Unexpected dependency: '+name);
+  }});
+  const {feedDataSource}=runtime.load('feed-source'),cursor={id:'00000000-0000-4000-8000-000000000001',createdAt:4070908800000,cursorAt:'2099-01-01T00:00:00.000123Z'};
+  await feedDataSource.page('all',cursor,12,[]);
+  const params=new URL(requests[0],'http://localhost').searchParams;
+  assert.equal(params.get('cursorAt'),cursor.cursorAt);assert.equal(params.get('id'),cursor.id);
+  await feedDataSource.page('all',{id:cursor.id,createdAt:cursor.createdAt},12,[]);
+  const legacy=new URL(requests[1],'http://localhost').searchParams;assert.equal(legacy.has('cursorAt'),false);assert.equal(legacy.get('at'),String(cursor.createdAt));
+});
+
 test('chat merges out-of-order HTTP and realtime snapshots without losing or duplicating messages', () => {
   const { mergeMessages } = createRuntime().load('chat-model');
   const earlier = { id: 'a', text: 'primero', createdAt: '2026-10-19T12:00:00Z' };

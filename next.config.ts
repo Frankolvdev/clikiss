@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // Reusing development compiler artifacts caused recurring HMR hash mismatches
+    // and full-page reload loops on Windows. Keep production build caching enabled.
+    turbopackFileSystemCacheForDev: false,
   },
   cacheComponents: true,
   serverExternalPackages: ['ffmpeg-static'],

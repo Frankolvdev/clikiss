@@ -11,19 +11,32 @@ const origin=new URL(process.env.APP_URL).origin;
 const port=Number(process.env.REALTIME_PORT??3001);
 const pool=new Pool({connectionString:process.env.DATABASE_URL,max:5,connectionTimeoutMillis:5000,statement_timeout:10000});
 const sockets=new Set();
-pool.on('error',()=>{for(const socket of sockets)socket.close(1013,'Reconecta para sincronizar.');});
+const publicSockets=new Set();
+const allSockets=()=>[...sockets,...publicSockets];
+pool.on('error',()=>{for(const socket of allSockets())socket.close(1013,'Reconecta para sincronizar.');});
 let stopping=false,listener=null,retryTimer=null;
 let upgrading=0;
 const notificationEvents=new Map();let notificationTimer=null;
+let publicFeedTimer=null;
 const server=createServer((_request,response)=>{response.writeHead(404);response.end();});
-const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false,handleProtocols:()=> 'conecta-v1'});
+const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false,handleProtocols:protocols=>protocols.has('conecta-v1')?'conecta-v1':'clikiss-public-v1'});
 
 function send(socket,event){if(socket.readyState!==WebSocket.OPEN)return;if(socket.bufferedAmount>64*1024){socket.close(1013,'Reconecta para sincronizar.');return;}socket.send(JSON.stringify(event));}
+function attach(socket,identity){
+ const audience=identity?sockets:publicSockets;socket.identity=identity;socket.alive=true;audience.add(socket);
+ socket.on('pong',()=>{socket.alive=true;});socket.on('error',()=>{});socket.on('close',()=>audience.delete(socket));
+ // Both protocols are read-only. Authenticated writes still use the durable HTTP endpoints.
+ socket.on('message',()=>socket.close(1008,'Protocolo no permitido.'));send(socket,{type:'ready'});
+}
 server.on('upgrade',async(request,connection,head)=>{
  connection.on('error',()=>{});
  const reject=()=>{if(!connection.destroyed){connection.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');connection.destroy();}};
- if(stopping||upgrading>=50||!['/realtime','/'].includes(request.url)||request.headers.origin!==origin||sockets.size>=2000)return reject();
+ if(stopping||upgrading>=50||!['/realtime','/'].includes(request.url)||request.headers.origin!==origin||sockets.size+publicSockets.size>=2000)return reject();
  const protocols=(request.headers['sec-websocket-protocol']??'').split(',').map((item)=>item.trim());
+ if(protocols.length===1&&protocols[0]==='clikiss-public-v1'){
+  if(publicSockets.size>=1000)return reject();
+  wss.handleUpgrade(request,connection,head,socket=>attach(socket,null));return;
+ }
  const token=protocols[1];
  if(protocols.length!==2||protocols[0]!=='conecta-v1'||!/^[A-Za-z0-9_-]{43}$/.test(token??''))return reject();
  upgrading++;
@@ -37,21 +50,20 @@ server.on('upgrade',async(request,connection,head)=>{
    RETURNING s.id AS session_id,s."userId" AS user_id`,[hash]);
   const identity=result.rows[0];if(!identity||connection.destroyed)return reject();
   wss.handleUpgrade(request,connection,head,(socket)=>{
-   socket.identity=identity;socket.alive=true;sockets.add(socket);
-   socket.on('pong',()=>{socket.alive=true;});
-   socket.on('error',()=>{});
-   socket.on('close',()=>sockets.delete(socket));
-   // The durable POST endpoint is the only write path; clients cannot subscribe to arbitrary users.
-   socket.on('message',()=>socket.close(1008,'Protocolo no permitido.'));
-   send(socket,{type:'ready'});
+   attach(socket,identity);
   });
  }catch{reject();}finally{upgrading--;}
 });
 
 async function notify(notification){
+ if(notification.channel==='clikiss_public_feed'){
+  if(notification.payload!=='{"type":"feed"}')return;
+  if(!publicFeedTimer)publicFeedTimer=setTimeout(()=>{publicFeedTimer=null;for(const socket of allSockets())send(socket,{type:'feed'});},200);
+  return;
+ }
  if(notification.channel==='conecta_notifications'){
   let value;try{value=JSON.parse(notification.payload);}catch{return;}
-  if(!['notification','admin-notification','admin-notification-read'].includes(value.type))return;
+  if(!['account','notification','admin-notification','admin-notification-read'].includes(value.type))return;
   const key=value.type==='admin-notification'?value.kind:value.userId;
   if(typeof key!=='string'||key.length>128)return;
   notificationEvents.set(value.type+':'+key,value);
@@ -86,10 +98,10 @@ async function flushNotifications(){
    const delivered=new Set();
    if(!sessions.has(socket.identity.session_id)){socket.close(4401,'Sesión finalizada.');continue;}
    for(const event of events){
-    const account=event.type==='notification'&&event.userId===socket.identity.user_id;
+    const account=['account','notification'].includes(event.type)&&event.userId===socket.identity.user_id;
     const admin=event.type==='admin-notification'&&audience.get(event.kind)?.includes(roles.get(socket.identity.user_id))||event.type==='admin-notification-read'&&event.userId===socket.identity.user_id&&roles.has(socket.identity.user_id);
     if(!account&&!admin)continue;
-    const type=account?'notification':'admin-notification';
+    const type=account?event.type:'admin-notification';
     if(delivered.has(type))continue;delivered.add(type);send(socket,{type});
    }
   }
@@ -102,11 +114,11 @@ async function listen(){
  let failed=false;
  const disconnected=()=>{
   if(failed||stopping)return;failed=true;void client.end().catch(()=>{});
-  for(const socket of sockets)socket.close(1013,'Reconecta para sincronizar.');
+  for(const socket of allSockets())socket.close(1013,'Reconecta para sincronizar.');
   retryTimer=setTimeout(()=>void listen(),2000);
  };
  client.on('error',disconnected);client.on('end',disconnected);client.on('notification',(event)=>void notify(event));
- try{await client.connect();await client.query('LISTEN conecta_chat');await client.query('LISTEN conecta_notifications');if(stopping)return;for(const socket of sockets)send(socket,{type:'sync'});}
+ try{await client.connect();await client.query('LISTEN conecta_chat');await client.query('LISTEN conecta_notifications');await client.query('LISTEN clikiss_public_feed');if(stopping)return;for(const socket of sockets)send(socket,{type:'sync'});for(const socket of publicSockets)send(socket,{type:'feed'});}
  catch{disconnected();}
 }
 const heartbeat=setInterval(async()=>{
@@ -114,10 +126,11 @@ const heartbeat=setInterval(async()=>{
   const active=[...sockets];
   const sessions=new Set(active.length?(await pool.query(verifiedSessionSql,[active.map((socket)=>socket.identity.session_id)])).rows.map((row)=>row.id):[]);
   for(const socket of active){if(!sessions.has(socket.identity.session_id)){socket.close(4401,'Sesión finalizada.');continue;}if(!socket.alive){socket.terminate();continue;}socket.alive=false;socket.ping();}
- }catch{for(const socket of sockets)socket.close(1013,'Reconecta para sincronizar.');}
+  for(const socket of publicSockets){if(!socket.alive){socket.terminate();continue;}socket.alive=false;socket.ping();}
+ }catch{for(const socket of allSockets())socket.close(1013,'Reconecta para sincronizar.');}
 },20000);
 
 server.listen(port,process.env.REALTIME_HOST??'127.0.0.1',()=>console.log(`Chat WebSocket disponible en el puerto ${port}.`));
 void listen();
-async function shutdown(){if(stopping)return;stopping=true;clearInterval(heartbeat);clearTimeout(retryTimer);clearTimeout(notificationTimer);for(const socket of sockets)socket.close(1001,'Servidor reiniciándose.');server.close();wss.close();await listener?.end().catch(()=>{});await pool.end();process.exit(0);}
+async function shutdown(){if(stopping)return;stopping=true;clearInterval(heartbeat);clearTimeout(retryTimer);clearTimeout(notificationTimer);clearTimeout(publicFeedTimer);for(const socket of allSockets())socket.close(1001,'Servidor reiniciándose.');server.close();wss.close();await listener?.end().catch(()=>{});await pool.end();process.exit(0);}
 process.on('SIGINT',()=>void shutdown());process.on('SIGTERM',()=>void shutdown());

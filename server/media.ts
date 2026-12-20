@@ -61,10 +61,11 @@ export async function getMedia(request: Request,id:string) {
  const db=database();const requireFactor=process.env.NODE_ENV==='production'&&process.env.ENFORCE_STAFF_2FA!=='false';
  const moderate=Boolean(user&&new URL(request.url).searchParams.get('moderation')==='1'&&(await db.query('SELECT 1 FROM staff_roles s JOIN "user" u ON u.id=s.user_id WHERE s.user_id=$1 AND s.role IN (\'superadmin\',\'admin\',\'moderator\') AND u."emailVerified" AND NOT EXISTS(SELECT 1 FROM profiles p WHERE p.user_id=u.id AND p.suspended_at IS NOT NULL) AND (NOT $2::boolean OR u."twoFactorEnabled"=true)',[user.id,requireFactor])).rowCount);
  const participationPreview=Boolean(user&&new URL(request.url).searchParams.get('review')==='1'&&(await db.query(`SELECT 1 FROM media_assets m WHERE m.id=$1 AND (m.owner_id=$2 OR (identity_can_publish($2) AND EXISTS(SELECT 1 FROM content_participants c WHERE c.asset_id=m.id AND c.user_id=$2 AND c.declaration_revision=m.participants_revision AND c.status IN ('pending','accepted'))))`,[id,user.id])).rowCount);
+ // Authorized backoffice reviews remain available when the owner has blocked the reviewer.
  const result=await db.query(`SELECT m.object_key,m.preview_key,m.loop_key,m.mime,m.owner_id FROM media_assets m WHERE m.id=$1 AND m.status='ready' AND ($3 OR media_is_public(m.id)) AND
  ($3 OR m.owner_id=$2 OR EXISTS(SELECT 1 FROM profiles p WHERE p.user_id=m.owner_id AND p.published AND p.suspended_at IS NULL AND
  (p.avatar_id=m.id OR p.cover_id=m.id OR p.card_photo_id=m.id OR EXISTS(SELECT 1 FROM posts s WHERE s.media_id=m.id AND s.deleted_at IS NULL AND s.hidden_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>now())))))
- AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=$2 AND b.target_id=m.owner_id) OR (b.target_id=$2 AND b.user_id=m.owner_id))`,[id,user?.id??null,moderate||participationPreview]);
+ AND ($4::boolean OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.user_id=$2 AND b.target_id=m.owner_id) OR (b.target_id=$2 AND b.user_id=m.owner_id)))`,[id,user?.id??null,moderate||participationPreview,moderate]);
  const media=result.rows[0];if(!media)throw new HttpError(404,'Archivo no disponible.');
  const preview=new URL(request.url).searchParams.get('variant')==='thumbnail'&&media.preview_key;
  const loop=new URL(request.url).searchParams.get('variant')==='loop';if(loop&&!media.loop_key)throw new HttpError(404,'Animación no disponible.');

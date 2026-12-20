@@ -14,6 +14,7 @@ import StoryCarousel from "./story-carousel";
 import { feedDataSource } from "./feed-source";
 import {ensurePublicationAccess,PublicationAccessDeferred} from './publication-access';
 import { applyPostCommand, matchesFeedFilter, type FeedCursor, type FeedItem, type PostCommand } from "./feed-model";
+import type {ChatEvent} from './use-realtime';
 
 type Person = Pick<Profile, "id" | "name" | "image" | "avatarVideo">;
 export default function SocialFeed({ people, onOpen }: { people: Person[]; onOpen: (id: string) => void }) {
@@ -41,6 +42,8 @@ export default function SocialFeed({ people, onOpen }: { people: Person[]; onOpe
   const [commentDraft, setCommentDraft] = useState("");
   useEffect(() => {
     let active = true;
+    let inFlight=false,pending=false,controller:AbortController|undefined;
+    let debounce:ReturnType<typeof setTimeout>|undefined,expiry:ReturnType<typeof setTimeout>|undefined;
     pageSize.current = 12;
     moreLock.current = false;
     queueMicrotask(() => {
@@ -48,27 +51,44 @@ export default function SocialFeed({ people, onOpen }: { people: Person[]; onOpe
       setLoading(true); setFeedItems([]); setLoadingMore(false);
       try { const saved = JSON.parse(localStorage.getItem("conecta-stories-seen-v1") ?? "[]"); if (Array.isArray(saved)) setSeen(saved.filter((id) => typeof id === "string")); } catch { /* View history is optional. */ }
     });
-    const refresh = (event?: Event) => {
-      if ((event as (Event & { postId?: string }) | undefined)?.postId) return;
+    const refresh = async () => {
+      if(!active)return;
+      if(inFlight){pending=true;return;}
+      inFlight=true;pending=false;clearTimeout(expiry);controller=new AbortController();const signal=controller.signal,started=Date.now();
       const request = ++generation.current;
       const fetchLoadedPages = async () => {
-        const page = await feedDataSource.page(filter, null, Math.min(120, pageSize.current), profileIdsKey.split(","));
+        const page = await feedDataSource.page(filter, null, Math.min(120, pageSize.current), profileIdsKey.split(","),signal);
         while (page.nextCursor && page.items.length < pageSize.current && active && request === generation.current) {
-          const next = await feedDataSource.page(filter, page.nextCursor, Math.min(120, pageSize.current - page.items.length), profileIdsKey.split(","));
+          const next = await feedDataSource.page(filter, page.nextCursor, Math.min(120, pageSize.current - page.items.length), profileIdsKey.split(","),signal);
           page.items.push(...next.items); page.nextCursor = next.nextCursor;
         }
         return page;
       };
-      Promise.all([fetchLoadedPages(), feedDataSource.stories(Date.now())]).then(([page, stories]) => {
-        if (active && request === generation.current) { setFeedItems(page.items); setNextCursor(page.nextCursor); setRecords(stories); setError(""); setNow(Date.now()); }
-      }).catch((err) => { if (active && request === generation.current) setError(err.message); }).finally(() => { if (active && request === generation.current) { setLoading(false); moreLock.current = false; setLoadingMore(false); } });
+      try{
+        const [page,stories]=await Promise.all([fetchLoadedPages(),feedDataSource.stories(Date.now(),signal)]);
+        if(active&&request===generation.current){
+          setFeedItems(page.items);setNextCursor(page.nextCursor);setRecords(stories);setError('');setNow(Date.now());
+          const visibleStories=new Set(stories.flatMap(record=>record.posts.map(post=>post.id)));
+          setViewer(current=>current&&current.groups.some(group=>group.stories.some(post=>!visibleStories.has(post.id)))?null:current);
+          if(page.refreshAfterMs!=null)expiry=setTimeout(()=>schedule(),Math.min(2147483000,Math.max(1,page.refreshAfterMs-(Date.now()-started)+100)));
+        }
+      }catch(err){if(active&&!signal.aborted&&request===generation.current)setError(err instanceof Error?err.message:'No se pudo actualizar el contenido.');}
+      finally{inFlight=false;if(active&&request===generation.current){setLoading(false);moreLock.current=false;setLoadingMore(false);}if(pending)schedule();}
     };
-    refresh();
-    window.addEventListener("conecta-social-update", refresh);
-    window.addEventListener("focus", refresh);
+    const schedule = (event?:Event) => {
+      if(!active||document.hidden||(event as Event&{postId?:string}|undefined)?.postId)return;
+      clearTimeout(debounce);debounce=setTimeout(()=>void refresh(),120);
+    };
+    const accountUpdate=(event:Event)=>{if(['account','sync','notification'].includes((event as CustomEvent<ChatEvent>).detail.type))schedule();};
+    const invalidate=()=>{generation.current++;};
+    void refresh();
+    window.addEventListener("conecta-social-update", schedule);
+    window.addEventListener("clikiss-public-feed-update", schedule);
+    window.addEventListener("conecta-chat-event", accountUpdate);
+    window.addEventListener("focus", schedule);
+    document.addEventListener('visibilitychange',schedule);
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
-    const moderationTimer = window.setInterval(() => { if(document.visibilityState==='visible')refresh(); },15000);
-    return () => { active = false; generation.current++; clearInterval(timer); clearInterval(moderationTimer); window.removeEventListener("conecta-social-update", refresh); window.removeEventListener("focus", refresh); };
+    return () => { active=false;invalidate();controller?.abort();clearTimeout(debounce);clearTimeout(expiry);clearInterval(timer);window.removeEventListener('conecta-social-update',schedule);window.removeEventListener('clikiss-public-feed-update',schedule);window.removeEventListener('conecta-chat-event',accountUpdate);window.removeEventListener('focus',schedule);document.removeEventListener('visibilitychange',schedule); };
   }, [filter, profileIdsKey]);
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore || moreLock.current || loading) return;

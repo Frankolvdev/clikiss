@@ -10,7 +10,7 @@ const document=JSON.parse(await readFile(new URL('../app/terms-and-conditions/do
 const expected=document.blocks.map(block=>block.text);
 const prefixes={title:'# ',heading:'## ',subheading:'### ',bullet:'- '};
 assert.equal((await readFile(new URL('../content/legal/terms-and-conditions.md',import.meta.url),'utf8')).replace(/\r\n/g,'\n'),document.blocks.map(block=>(prefixes[block.type]??'')+block.text).join('\n\n')+'\n');
-assert.equal(document.blocks.filter(block=>block.type==='heading').length,27);
+assert.equal(document.blocks.filter(block=>block.type==='heading').length,28);
 if(process.argv[2]){
  const original=JSON.parse(await readFile(new URL('../content/legal/archive/terms-and-conditions-2026-11-23-v1.json',import.meta.url),'utf8'));
  const source=process.argv[2];assert.equal(createHash('sha256').update(await readFile(source)).digest('hex'),original.sourceSha256);

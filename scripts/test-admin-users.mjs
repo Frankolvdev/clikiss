@@ -17,7 +17,7 @@ await mkdir('.data/qa/admin-users',{recursive:true});
 async function login(context,email,pass=password){
  for(let i=0;i<6;i++){
   const response=await context.request.post(origin+'/api/auth/sign-in/email',{headers:{Origin:origin},data:{email,password:pass}});
-  if(response.status()!==429)return response;
+  if(response.status()!==429){if(response.ok())assert.equal((await context.request.post(origin+'/api/v1/adult-consent',{headers:{Origin:origin},data:{adult:true,acceptTerms:true,version:'adult-terms-2026-v1'}})).status(),200);return response;}
   await new Promise(resolve=>setTimeout(resolve,Math.min(30000,Number(response.headers()['x-retry-after']??response.headers()['retry-after']??10)*1000+250)));
  }
  throw Error('Sign-in rate limit did not clear.');

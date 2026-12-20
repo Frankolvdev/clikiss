@@ -1,9 +1,9 @@
 {
   "terms-and-conditions": {
     "source": "content/legal/terms-and-conditions.md",
-    "sourceSha256": "d8241c7ca38743e3556308fb8ef337132fc46fa40343420abede2cd00e65aa80",
-    "version": "terms-2026-12-09-v2",
-    "publishedAt": "2026-12-09",
+    "sourceSha256": "33af94d933ad7b884cb9b512d93464cf2d65df8243bffae272ea4aa87e3ca74c",
+    "version": "terms-2026-12-17-v3",
+    "publishedAt": "2026-12-17",
     "blocks": [
       {
         "type": "brand",
@@ -15,7 +15,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Última actualización: 9 de diciembre de 2026"
+        "text": "Última actualización: 17 de diciembre de 2026"
       },
       {
         "type": "paragraph",
@@ -723,7 +723,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Esta versión actualizada se publica el 9 de diciembre de 2026. Su aplicación a cada cuenta estará sujeta a la aceptación y a las reglas imperativas correspondientes, sin perjuicio de la vigencia histórica de la versión anterior."
+        "text": "Esta versión actualizada se publica el 17 de diciembre de 2026. Su aplicación a cada cuenta estará sujeta a la aceptación y a las reglas imperativas correspondientes, sin perjuicio de la vigencia histórica de la versión anterior."
       },
       {
         "type": "paragraph",
@@ -735,15 +735,111 @@
       },
       {
         "type": "paragraph",
-        "text": "Versión 2.0  |  9 de diciembre de 2026"
+        "text": "Versión 3.0  |  17 de diciembre de 2026"
+      },
+      {
+        "type": "heading",
+        "text": "28. Condiciones comerciales de centenarios y beneficios digitales"
+      },
+      {
+        "type": "paragraph",
+        "text": "Estas condiciones complementan las cláusulas anteriores. Su versión comercial es commerce-2026-12-17-v1. Las gemas expresan intenciones personales y no clasifican el valor de una persona; son gratuitas. El registro y las funciones gratuitas existentes no requieren comprar centenarios."
+      },
+      {
+        "type": "subheading",
+        "text": "28.1. Naturaleza del saldo y entornos de prueba"
+      },
+      {
+        "type": "paragraph",
+        "text": "Los centenarios son unidades de uso interno de Clikiss para los beneficios digitales indicados en el catálogo. No son dinero, criptomonedas, inversiones ni depósitos; no se transfieren entre usuarios ni se retiran o canjean por efectivo. Esta restricción no limita los reembolsos o derechos de reclamación que correspondan legalmente."
+      },
+      {
+        "type": "paragraph",
+        "text": "El saldo comprado no tiene vencimiento programado. El promocional vence 90 días después de cada abono, según la fecha informada en la cartera. Se consume primero el promocional próximo a vencer. Los movimientos identifican compras, recompensas, consumos, vencimientos, devoluciones y ajustes. Los saldos de sandbox son ficticios y no se convierten en saldo de producción."
+      },
+      {
+        "type": "subheading",
+        "text": "28.2. Precios y autorización"
+      },
+      {
+        "type": "paragraph",
+        "text": "Los paquetes iniciales son 100 centenarios por $50 MXN; 200 por $100 MXN; 500 por $250 MXN; y 1.000 por $500 MXN. El importe final en pesos mexicanos se muestra antes de confirmar el pago; el importe mostrado al contratar rige esa operación. No se agregan cargos no informados por Clikiss."
+      },
+      {
+        "type": "paragraph",
+        "text": "El catálogo inicial comprende Plus por 180 centenarios durante 30 días, filtros avanzados por 40 durante siete días, destacado por 30 durante 30 minutos, un like especial por 10 o cinco por 40, personalización por 20 durante 30 días, VIP por membresía por 1.000 durante 30 días y VIP+ por 2.000 durante 30 días. No hay renovación automática. Las modificaciones futuras del catálogo se informarán antes de cada nueva contratación y no reducirán retroactivamente la vigencia adquirida."
+      },
+      {
+        "type": "paragraph",
+        "text": "Plus incluye los filtros avanzados durante su vigencia. No se cobra de nuevo un pase de filtros ya incluido. No se vende un destacado cuando ya está activo un refuerzo equivalente o mayor. Un like especial no obliga a corresponder, no compra consentimiento ni permite eludir un bloqueo o los permisos del chat."
+      },
+      {
+        "type": "subheading",
+        "text": "28.3. Captura y entrega"
+      },
+      {
+        "type": "paragraph",
+        "text": "Los pagos se procesan mediante PayPal o los campos de tarjeta alojados por PayPal. Clikiss no almacena el número completo de tarjeta ni el código de seguridad. El abono depende de una captura confirmada por el proveedor y validada por Clikiss, no del regreso del navegador. Un pago pendiente, cancelado, rechazado o no confirmado no acredita saldo. Los eventos o solicitudes repetidos no generan abonos adicionales."
+      },
+      {
+        "type": "paragraph",
+        "text": "Si el pago fue confirmado y el abono no aparece, consulte el estado en la cartera o contacte con clikiss.contact@gmail.com indicando la referencia de la operación, sin enviar datos completos de tarjeta ni documentos de identidad por correo."
+      },
+      {
+        "type": "subheading",
+        "text": "28.4. VIP, reseñas y visibilidad"
+      },
+      {
+        "type": "paragraph",
+        "text": "VIP por membresía y VIP por trayectoria se identifican por separado. Comprar una membresía no crea encuentros, reseñas ni reputación. Se necesita identidad real aprobada y vigente para activar VIP comprado o destacar un perfil. Los perfiles destacados también deben tener una foto aprobada y estar disponibles públicamente; una revocación, suspensión o restricción puede detener el beneficio conforme a estas condiciones y la revisión aplicable."
+      },
+      {
+        "type": "paragraph",
+        "text": "Se aplica el mayor refuerzo vigente, sin sumarlos. VIP recibe el 50% del refuerzo adicional que aporta un destacado respecto de la distribución base; VIP+ recibe ese refuerzo adicional completo. Esto describe pesos del sistema de selección y no garantiza un porcentaje concreto de impresiones. La distribución conserva una reserva para perfiles sin refuerzo y respeta filtros, bloqueos, privacidad y disponibilidad. No se garantizan vistas, mensajes, matches, relaciones ni encuentros. La vigencia del destacado comienza al confirmar su compra y no se renueva automáticamente."
+      },
+      {
+        "type": "subheading",
+        "text": "28.5. Recompensas"
+      },
+      {
+        "type": "paragraph",
+        "text": "Se conceden 20 centenarios promocionales una sola vez por primera identidad aprobada y vigente, y 10 una sola vez por perfil completo con foto aprobada e identidad vigente. El perfil completo requiere nombre, ubicación, identidad de género, descripción de al menos 20 caracteres, al menos un interés y una gema."
+      },
+      {
+        "type": "paragraph",
+        "text": "Una invitación válida concede 20 a cada persona cuando ambas cumplen los requisitos de perfil, foto e identidad. El código debe registrarse durante las primeras 24 horas de la cuenta invitada y antes de su verificación, y corresponder a una cuenta anterior. Solo se admite una invitación por cuenta y no se permiten autorreferidos. Quien invita puede obtener hasta cinco premios de referido por mes calendario de Ciudad de México; borrar cuentas invitadas no reinicia ese límite. Los pendientes podrán premiarse posteriormente si se cumplen los requisitos y existe cupo."
+      },
+      {
+        "type": "paragraph",
+        "text": "Las recompensas vencen a los 90 días, no se transfieren ni se retiran. No se premian calificaciones positivas, reseñas ni encuentros. Las cuentas sintéticas y las exenciones administrativas no sustituyen la identidad real requerida para estas recompensas. El abuso acreditado puede dar lugar a revisión y ajustes motivados y notificados; una denuncia aislada no demuestra por sí sola fraude."
+      },
+      {
+        "type": "subheading",
+        "text": "28.6. Cancelaciones, devoluciones, reclamaciones y contracargos"
+      },
+      {
+        "type": "paragraph",
+        "text": "Puede cancelar un flujo de pago antes de autorizarlo. Las compras de beneficios no generan cobros recurrentes; al vencer dejan de renovarse. Una cancelación local posterior a la captura no equivale a una devolución del pago. Para solicitar revisión o devolución contacte con clikiss.contact@gmail.com e indique la referencia de la operación. La solicitud se analizará conforme a lo contratado, la entrega efectiva, las evidencias y los derechos irrenunciables aplicables, sin una exclusión general de reembolsos."
+      },
+      {
+        "type": "paragraph",
+        "text": "Devolver un pago y reintegrar una compra de beneficio son operaciones distintas. La devolución confirmada de un pago retira los centenarios correspondientes. Si ya fueron consumidos, puede quedar saldo pendiente por compensar y suspenderse temporalmente el uso comercial de la cartera; los nuevos abonos comprados compensan primero ese saldo pendiente. No se ejecuta un cargo automático para recuperarlo."
+      },
+      {
+        "type": "paragraph",
+        "text": "El reintegro de un beneficio revoca su uso y devuelve el saldo elegible conservando el origen y vencimiento del saldo utilizado; no renueva promociones vencidas ni devuelve por sí mismo dinero a PayPal. Los beneficios ya utilizados requieren revisión de la solicitud. Una disputa, un contracargo o una devolución pueden requerir conciliación con PayPal y una revisión temporal de la cartera. Se informa el resultado y se conserva el historial de ajustes. Estas medidas no eliminan los canales de reclamación del usuario ni las garantías legales aplicables."
+      },
+      {
+        "type": "paragraph",
+        "text": "Los pagos por beneficios digitales no son pagos a otros usuarios y no compran encuentros, servicios sexuales ni consentimiento. No se habilitan pagos o comisiones a creadores por estas condiciones."
       }
     ]
   },
   "privacy-policy": {
     "source": "content/legal/privacy-policy.md",
-    "sourceSha256": "28926c4aac7424e6eacc6427662b50b6c6cef897866d956926987f53ffb5176f",
-    "version": "privacy-2026-12-09-v1",
-    "publishedAt": "2026-12-09",
+    "sourceSha256": "b07ce4be6a2d9f48f48c9e703dbee5f8fa4c9c7a772988e45ab730903e9cd0b9",
+    "version": "privacy-2026-12-17-v1",
+    "publishedAt": "2026-12-17",
     "blocks": [
       {
         "type": "brand",
@@ -755,7 +851,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Última actualización: 9 de diciembre de 2026"
+        "text": "Última actualización: 17 de diciembre de 2026"
       },
       {
         "type": "paragraph",
@@ -927,15 +1023,39 @@
       },
       {
         "type": "paragraph",
-        "text": "Contacto: clikiss.contact@gmail.com. Versión: privacy-2026-12-09-v1."
+        "text": "Contacto: clikiss.contact@gmail.com. Versión: privacy-2026-12-17-v1."
+      },
+      {
+        "type": "heading",
+        "text": "11. Cartera, pagos, recompensas y distribución de perfiles"
+      },
+      {
+        "type": "paragraph",
+        "text": "Para gestionar centenarios y beneficios se tratan el identificador de cuenta, referencias de órdenes y capturas, importes, moneda, estado del pago, movimientos, origen y vencimiento del saldo, compras, aceptaciones comerciales, recompensas, invitaciones y ajustes o disputas. Su finalidad es autorizar y entregar lo contratado, evitar abonos o consumos duplicados, conciliar pagos, responder solicitudes y prevenir abusos. No se venden estos registros ni se usan para publicar documentos de identidad."
+      },
+      {
+        "type": "paragraph",
+        "text": "PayPal recibe los datos necesarios para procesar el pago y actúa conforme a sus condiciones y aviso de privacidad. Los datos de tarjeta se introducen en campos alojados por PayPal; Clikiss no almacena el número completo ni el código de seguridad. Clikiss conserva referencias y estados necesarios para la operación, no el cuerpo íntegro de los webhooks con datos personales del pagador. Aviso del proveedor: https://www.paypal.com/privacy."
+      },
+      {
+        "type": "paragraph",
+        "text": "Las invitaciones vinculan las cuentas participantes y el estado de la recompensa. El código no publica el correo, el documento ni el resultado detallado de verificación de otra persona. Los likes especiales se muestran al destinatario y respetan los bloqueos."
+      },
+      {
+        "type": "paragraph",
+        "text": "La distribución puede considerar filtros elegidos, disponibilidad, restricciones y beneficios vigentes. Para comprobar su funcionamiento se registran contadores diarios agregados por tipo de refuerzo; esos contadores no almacenan el historial individual de quién vio a quién ni constituyen impresiones visibles verificadas. La compra de visibilidad no permite consultar datos privados de otras personas."
+      },
+      {
+        "type": "paragraph",
+        "text": "Los registros comerciales y de reclamaciones se conservan durante el tiempo necesario para gestionar la operación y los plazos legales que correspondan; una solicitud de cancelación no obliga a eliminar los registros que deban conservarse para atender obligaciones, fraude o reclamaciones. Puede ejercer los derechos y contactar con el responsable mediante los canales indicados en este aviso."
       }
     ]
   },
   "verification-policy": {
     "source": "content/legal/verification-policy.md",
-    "sourceSha256": "d7256019b6d40632dea335c82d37322db56451ffcc0f169ca7345bf1b2f86f83",
-    "version": "verification-2026-12-09-v2",
-    "publishedAt": "2026-12-09",
+    "sourceSha256": "b6ea21dbb95f9fc16ba2e7229e13445ea918ff9fa6c608c515ceced6283f395d",
+    "version": "verification-2026-12-17-v2",
+    "publishedAt": "2026-12-17",
     "blocks": [
       {
         "type": "brand",
@@ -947,7 +1067,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Última actualización: 9 de diciembre de 2026"
+        "text": "Última actualización: 17 de diciembre de 2026"
       },
       {
         "type": "paragraph",
@@ -1067,15 +1187,23 @@
       },
       {
         "type": "paragraph",
-        "text": "Versión: verification-2026-12-09-v2."
+        "text": "Versión: verification-2026-12-17-v2.\n## Verificación y beneficios comerciales"
+      },
+      {
+        "type": "paragraph",
+        "text": "Comprar centenarios o una membresía no sustituye la verificación. VIP comprado y destacado requieren identidad real aprobada y vigente; el destacado exige además foto aprobada en un perfil público. Las exenciones administrativas o cuentas sintéticas no sustituyen esos requisitos. Perder la vigencia, retirar la verificación o una restricción confirmada puede desactivar los beneficios que dependan de ella, sin modificar reseñas ni generar reputación ficticia."
+      },
+      {
+        "type": "paragraph",
+        "text": "La verificación inicial puede generar la recompensa promocional informada en las condiciones comerciales, una sola vez. La recompensa no condiciona el resultado de la revisión ni se otorga por enviar reseñas positivas o declarar encuentros. Las solicitudes de revisión comercial se atienden en clikiss.contact@gmail.com sin pedir documentos completos de identidad por correo."
       }
     ]
   },
   "content-policy": {
     "source": "content/legal/content-policy.md",
-    "sourceSha256": "bae5c88f83f83545c16ff29ec7633225256aac6cea86c07366e0f12ebe894850",
-    "version": "content-2026-12-09-v1",
-    "publishedAt": "2026-12-09",
+    "sourceSha256": "be5b014d7cfdc9f6af21d69b286b72bd9e848a6f9dae4bb7609e50cba52dd484",
+    "version": "content-2026-12-17-v1",
+    "publishedAt": "2026-12-17",
     "blocks": [
       {
         "type": "brand",
@@ -1087,7 +1215,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Última actualización: 9 de diciembre de 2026"
+        "text": "Última actualización: 17 de diciembre de 2026"
       },
       {
         "type": "paragraph",
@@ -1223,15 +1351,23 @@
       },
       {
         "type": "paragraph",
-        "text": "Versión: content-2026-12-09-v1."
+        "text": "Versión: content-2026-12-17-v1.\n## Beneficios, reseñas y promoción"
+      },
+      {
+        "type": "paragraph",
+        "text": "La promoción de un perfil no exime del cumplimiento de estas reglas ni de la aprobación de sus fotos. Las gemas no clasifican el valor de las personas. VIP por membresía se distingue de VIP por trayectoria: un pago no crea reseñas, encuentros ni verificación."
+      },
+      {
+        "type": "paragraph",
+        "text": "Un like especial, un destacado o una membresía no compran consentimiento, respuesta o acceso privado y no permiten eludir bloqueos. La distribución conserva oportunidades para perfiles sin pago y no garantiza resultados. Las recompensas no se conceden por calificaciones positivas ni por encuentros. Los centenarios no autorizan pagos entre usuarios, pagos a creadores ni contratación de servicios sexuales presenciales."
       }
     ]
   },
   "cookies-policy": {
     "source": "content/legal/cookies-policy.md",
-    "sourceSha256": "a15eaf4eaed615f115459e870fd03953115a5d7baf17d6e6ab10a5762b95bb7e",
-    "version": "cookies-2026-12-09-v1",
-    "publishedAt": "2026-12-09",
+    "sourceSha256": "2c547cce14193c049aaab65533ad2e4d188b1e782353d61d819f5fbc779938c7",
+    "version": "cookies-2026-12-17-v1",
+    "publishedAt": "2026-12-17",
     "blocks": [
       {
         "type": "brand",
@@ -1243,7 +1379,7 @@
       },
       {
         "type": "paragraph",
-        "text": "Última actualización: 9 de diciembre de 2026"
+        "text": "Última actualización: 17 de diciembre de 2026"
       },
       {
         "type": "paragraph",
@@ -1319,7 +1455,15 @@
       },
       {
         "type": "paragraph",
-        "text": "Versión: cookies-2026-12-09-v1."
+        "text": "Versión: cookies-2026-12-17-v1.\n## Pagos y cartera"
+      },
+      {
+        "type": "paragraph",
+        "text": "El checkout de PayPal se carga al abrir el flujo de recarga habilitado. Sus componentes pueden utilizar almacenamiento o cookies necesarios para procesar el pago, prevenir fraude y mantener la sesión de pago conforme a las condiciones de PayPal: https://www.paypal.com/privacy. Clikiss no guarda los datos completos de tarjeta en cookies o almacenamiento del navegador."
+      },
+      {
+        "type": "paragraph",
+        "text": "Los saldos, movimientos, derechos de uso y vencimientos se verifican en el servidor. Una modificación del almacenamiento del navegador no acredita centenarios ni cambia la titularidad de una orden. Los códigos de invitación se muestran en el flujo elegido por el usuario; no se usan como identificadores publicitarios entre sitios."
       }
     ]
   }

@@ -37,7 +37,7 @@ export default function FeedComposer({ initialStory, onClose }: { initialStory: 
     try {
       const created = Date.now();
       const posts: SocialPost[] = await Promise.all(files.map(async (file, index) => {const prepared=await preparePhoto(file);return {...options[index], ...(await mediaDimensions(prepared)), id: crypto.randomUUID(), caption: caption.trim(), createdAt: created + index, kind: kind(prepared), media: prepared, story };}));
-      await updateSocialRecord("me", (record) => ({ ...record, posts: [...record.posts.filter((post) => !post.story || created - post.createdAt < 86400000), ...posts] }));
+      await updateSocialRecord("me", (record) => ({ ...record, posts: [...record.posts, ...posts] }));
       onClose();
     } catch (err) { if(!(err instanceof PublicationAccessDeferred))setError(err instanceof Error ? err.message : "No se pudo publicar."); }
     finally { setBusy(false); }

@@ -2,18 +2,28 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import Image from 'next/image';
 import {api,send} from './api-client';
+import type {ChatEvent} from './use-realtime';
 import './publication-center.css';
 type Participant={id:string;name:string;email:string;status:string;verified:boolean};
 type Asset={id:string;mime:string;status:string;review_state:string;review_revision:number;review_reason:string|null;participants_declared:boolean;publishable:boolean;participants:Participant[]};
 type Invitation={id:string;status:string;asset_id:string;mime:string;processing:string;revision:number;author:string;verified:boolean;consent_valid:boolean};
-type Data={own:Asset[];invitations:Invitation[];verified:boolean};
+type Data={own:Asset[];invitations:Invitation[];verified:boolean;refreshAfterMs?:number|null};
 const labels:Record<string,string>={pending:'Pendiente',approved:'Aprobado',rejected:'Rechazado',accepted:'Consentimiento aceptado',declined:'Participación rechazada',withdrawn:'Consentimiento retirado'};
 function Preview({id,mime,allowed,status}:{id:string;mime:string;allowed:boolean;status?:string}){if(status&&status!=='ready')return <p className="publication-muted">{status==='failed'?'No se pudo procesar el archivo.':'Procesando archivo…'}</p>;return allowed?<a href={`/api/v1/media/${id}?review=1`} target="_blank" rel="noopener noreferrer" className="publication-preview">{mime.startsWith('image/')?<Image unoptimized width={180} height={130} src={`/api/v1/media/${id}?review=1&variant=thumbnail`} alt="Archivo privado para revisar"/>:<span>Ver video completo en privado</span>}</a>:<p className="publication-muted">Verifica tu identidad para revisar este archivo privado.</p>;}
 export default function PublicationCenter(){
  const [data,setData]=useState<Data>({own:[],invitations:[],verified:false}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[tab,setTab]=useState('own'),[selected,setSelected]=useState<Asset|null>(null),[emails,setEmails]=useState(''),[attested,setAttested]=useState(false),[accepted,setAccepted]=useState<Record<string,boolean>>({});
  const dialog=useRef<HTMLDialogElement>(null);
- const load=useCallback(async()=>{setError('');try{setData(await api<Data>('publications'));}catch(e){setError((e as Error).message);}},[]);
- useEffect(()=>{const timer=setTimeout(()=>void load(),0),poll=setInterval(()=>{if(document.visibilityState==='visible')void load();},10000);const refresh=()=>void load();window.addEventListener('focus',refresh);window.addEventListener('conecta-social-update',refresh);window.addEventListener('clikiss-adult-confirmed',refresh);return()=>{clearTimeout(timer);clearInterval(poll);window.removeEventListener('focus',refresh);window.removeEventListener('conecta-social-update',refresh);window.removeEventListener('clikiss-adult-confirmed',refresh);};},[load]);
+ const request=useRef<AbortController|null>(null);
+ const load=useCallback(async()=>{request.current?.abort();const controller=new AbortController();request.current=controller;setError('');try{const next=await api<Data>('publications',{signal:controller.signal});if(!controller.signal.aborted)setData(next);}catch(e){if(!controller.signal.aborted)setError((e as Error).message);}},[]);
+ useEffect(()=>{
+  let timer:ReturnType<typeof setTimeout>;
+  const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>void load(),80);};
+  const realtime=(event:Event)=>{if(['account','notification','sync'].includes((event as CustomEvent<ChatEvent>).detail.type))refresh();};
+  const visible=()=>{if(!document.hidden)refresh();};
+  refresh();window.addEventListener('focus',refresh);window.addEventListener('conecta-social-update',refresh);window.addEventListener('clikiss-adult-confirmed',refresh);window.addEventListener('conecta-chat-event',realtime);document.addEventListener('visibilitychange',visible);
+  return()=>{clearTimeout(timer);request.current?.abort();window.removeEventListener('focus',refresh);window.removeEventListener('conecta-social-update',refresh);window.removeEventListener('clikiss-adult-confirmed',refresh);window.removeEventListener('conecta-chat-event',realtime);document.removeEventListener('visibilitychange',visible);};
+ },[load]);
+ useEffect(()=>{if(data.refreshAfterMs==null)return;const timer=setTimeout(()=>void load(),Math.min(2147483647,Math.max(100,data.refreshAfterMs+100)));return()=>clearTimeout(timer);},[data,load]);
  useEffect(()=>{if(selected&&!dialog.current?.open)dialog.current?.showModal();else if(!selected)dialog.current?.close();},[selected]);
  async function respond(item:Invitation,action:string){setBusy(true);setError('');try{await send('publications',{action,id:item.id,revision:item.revision,consent:true});setAccepted(old=>({...old,[item.id]:false}));await load();window.dispatchEvent(new Event('conecta-profile-update'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function declare(e:FormEvent){e.preventDefault();if(!selected)return;setBusy(true);setError('');try{await send('publications',{action:'declare',id:selected.id,revision:selected.review_revision,emails:emails.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean),ownerConfirmed:attested});setSelected(null);await load();window.dispatchEvent(new Event('conecta-profile-update'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}

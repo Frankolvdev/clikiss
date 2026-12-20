@@ -15,7 +15,7 @@ export default function LegalDocument({document,label,current,archive=false}:{do
   const block=document.blocks[index];
   if(block.type==='bullet'){const items=[];while(document.blocks[index]?.type==='bullet'){items.push(<li key={index} data-legal-block>{legalText(document.blocks[index].text)}</li>);index++;}index--;content.push(<ul key={'list-'+index}>{items}</ul>);continue;}
   if(block.type==='title')content.push(<h1 key={index} data-legal-block>{legalText(block.text)}</h1>);
-  else if(block.type==='heading')content.push(<h2 key={index} data-legal-block>{legalText(block.text)}</h2>);
+  else if(block.type==='heading')content.push(<h2 key={index} id={block.text.startsWith('28.')?'commerce':undefined} data-legal-block>{legalText(block.text)}</h2>);
   else if(block.type==='subheading')content.push(<h3 key={index} data-legal-block>{legalText(block.text)}</h3>);
   else content.push(<p key={index} data-legal-block className={block.type==='brand'?'legal-document-brand':undefined}>{legalText(block.text)}</p>);
  }

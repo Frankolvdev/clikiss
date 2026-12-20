@@ -113,15 +113,15 @@ Las políticas públicas actualizadas se describen en `LEGAL-UPDATE-NOTES.md`: T
 
 ### Disponibilidad en Aventura
 
-Desde la migración **033**, la elección del registro se guarda como `user.adventureOnRegistration`. Al crear el perfil se copia a `profiles.adventure_available`, que representa la intención del usuario. El registro presenta dos tarjetas con ayuda desplegable: «Sí, quiero Aventura» y «Por ahora no», con la segunda seleccionada inicialmente. La elección también viaja en el estado de OAuth para cuentas nuevas; iniciar sesión con una cuenta existente no cambia su preferencia.
+Desde la migración **038**, el registro presenta seis gemas y guarda la elección en `user.gemOnRegistration`. Al crear el perfil se copia a `profiles.gem`. Ojo de tigre mantiene `profiles.adventure_available` como intención de Aventura; un trigger sincroniza escrituras nuevas, clientes antiguos y seeds. La selección también viaja en el estado de OAuth para cuentas nuevas; iniciar sesión con una cuenta existente no cambia su preferencia. Las cuentas anteriores que solicitaron Aventura conservan Ojo de tigre; a las demás no se les asigna una intención arbitraria.
 
 La función `adventure_is_available(user_id)` calcula la disponibilidad real: el perfil debe estar publicado, no suspendido, haber solicitado Aventura y cumplir `identity_can_publish`. Esto conserva las exenciones explícitas de superadministración y las verificaciones de los fixtures de prueba. Para las cuentas normales exige identidad y mayoría de edad aprobadas y vigentes, además del consentimiento de adulto existente.
 
-Elegir Aventura antes de verificarse guarda una preferencia pendiente, sin autorizar la disponibilidad pública ni nuevos chats directos. Al aprobar la identidad se habilita automáticamente, sin otra acción del usuario. Si eligió que no, permanece desactivada hasta que la cambie en la tarjeta destacada al principio de Mi perfil. Esa tarjeta guarda de inmediato, muestra progreso y estado pendiente/disponible/desactivado y ofrece «Ir a verificar». Se actualiza cada 15 segundos mientras la página está visible y al recuperar el foco. Guardar los datos básicos del perfil no sobrescribe esta preferencia.
+Elegir Ojo de tigre antes de verificarse guarda una preferencia pendiente, sin autorizar la disponibilidad pública ni nuevos chats directos. Al aprobar la identidad se habilita automáticamente. Elegir otra gema desactiva Aventura. La tarjeta «Mi gema actual» al principio de Mi perfil guarda de inmediato, muestra progreso, permite reintentar y ofrece «Ir a verificar». Se actualiza por eventos de notificación/reconexión del WebSocket y al recuperar el foco, sin intervalo de consulta. Guardar los datos básicos del perfil no sobrescribe esta preferencia.
 
 La misma función protege los perfiles públicos, Aventura por ubicación, el inicio de conversaciones directas y las invitaciones de reseña. Una verificación vencida, revocada o retirada quita inmediatamente la disponibilidad en el servidor, conservando la intención para una nueva aprobación. Las conversaciones ya existentes se conservan; la regla no elimina historial ni cambia el acceso por match.
 
-`npm run test:adventure` levanta un servidor temporal con su propio receptor SMTP local y prueba el registro real con ambas opciones, aprobación humana, activación automática selectiva, cambios posteriores, vencimiento, revocación, autorización del chat y el diseño en escritorio y móvil. Utiliza únicamente datos sintéticos y no modifica el servidor de desarrollo abierto. Deben estar aplicadas las migraciones y disponible PostgreSQL local.
+`npm run test:gems` valida la migración en un esquema temporal y ejecuta `test:adventure` con su propio servidor y receptor SMTP local. Prueba el registro con gemas, aprobación humana, activación selectiva, cambios posteriores, vencimiento, revocación, filtros, chat, preparación de pagos y escritorio/móvil. Utiliza únicamente datos sintéticos y no modifica el servidor de desarrollo abierto. Deben estar aplicadas las migraciones y disponible PostgreSQL local.
 
 - `npm test`: modelos, chat y almacenamiento.
 - `npm run test:identity`: edad, vigencia, cifrado, aislamiento, participantes y conservación.
@@ -130,3 +130,11 @@ La misma función protege los perfiles públicos, Aventura por ubicación, el in
 - Con `npm run dev:qa`: `npm run test:postgres` comprueba registro, sesión, chat y funciones sociales con identidades sintéticas solo para fixtures locales.
 
 Las pruebas usan cuentas e imágenes sintéticas. No se enviaron documentos reales a terceros ni se contrataron servicios externos.
+
+### Actualización privada de publicaciones (migraciones 054 y 055)
+
+El centro de publicaciones se actualiza mediante WebSocket al cambiar el procesamiento, la declaración, el consentimiento, la identidad o los permisos de las personas involucradas. Cada evento invalida únicamente las listas de sus destinatarios; no transporta documentos ni contenido del archivo. Los cambios cancelados por PostgreSQL no se entregan.
+
+La pantalla conserva la actualización manual, al volver a la pestaña y al reconectar. Cuando una identidad llega a su vencimiento, realiza una actualización puntual; no consulta el servidor cada diez segundos.
+
+Para comprobar un video de prueba sin consumir trabajos de otras cuentas, `node scripts/media-worker.mjs --asset UUID` procesa únicamente ese archivo y termina. El arranque habitual sin argumentos conserva el procesamiento continuo de la cola.
